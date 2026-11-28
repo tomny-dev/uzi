@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.2](https://github.com/tomny-dev/uzi/compare/uzi-v0.20.1...uzi-v0.20.2) (2026-11-28)
+
+
+### Bug Fixes
+
+* **ui:** wrap FilterBar by available workspace width ([#140](https://github.com/tomny-dev/uzi/issues/140)) ([8f9ed40](https://github.com/tomny-dev/uzi/commit/8f9ed4004c27a172d8907caf6fe71bc6ed6a8175))
+
 ## [0.20.1](https://github.com/tomny-dev/uzi/compare/uzi-v0.20.0...uzi-v0.20.1) (2026-11-18)
 
 
