@@ -1,6 +1,6 @@
 .bar {
-  display: grid;
-  grid-template-columns: max-content minmax(12rem, 1fr) max-content;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--uzi-space-2, .5rem);
   min-width: 0;
@@ -11,24 +11,30 @@
   align-items: center;
   gap: var(--uzi-space-2, .5rem);
   min-width: 0;
+  max-width: 100%;
 }
-.leading { flex-wrap: wrap; }
+/* Wrap according to the workspace's actual width, including narrow sidebars
+ * and panels on wide screens. Compact controls keep their intrinsic width. */
+.leading, .actions { flex: 0 1 auto; flex-wrap: wrap; }
+.leading > *, .actions > * { min-width: 0; max-width: 100%; }
+.search { flex: 1 1 12rem; min-width: min(12rem, 100%); max-width: 24rem; }
+.bar.noLeading.noActions .search { max-width: none; }
 .search > * { min-width: 0; flex: 1 1 auto; }
-/* Let search inputs and autocomplete wrappers consume the available column. */
 .search > :is(input, div) { width: 100%; }
-.leading > *, .actions > * { min-width: 0; }
-.search > input { width: 100%; }
-.actions { justify-content: flex-end; flex-wrap: wrap; }
-.activeFilters { grid-column: 1 / -1; min-width: 0; }
+.activeFilters { flex: 0 0 100%; min-width: 0; }
+.activeFilters:empty { display: none; }
 .chips { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; }
 .chip {
   display: inline-flex; align-items: center; gap: .4rem;
+  min-width: 0; max-width: 100%;
   min-height: 2rem; border: 1px solid var(--uzi-border-subtle, var(--border));
   border-radius: 999px; padding: .25rem .65rem;
   background: var(--uzi-surface-2, var(--background));
   color: var(--uzi-text-primary, var(--foreground));
   cursor: pointer; font: inherit; font-size: .75rem;
 }
+.chip > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip > span:last-child { flex: none; }
 .chip:disabled { opacity: .5; cursor: not-allowed; }
 .chip:focus-visible { outline: 2px solid var(--uzi-accent, var(--primary)); outline-offset: 2px; }
 .popoverRoot { position: relative; display: inline-flex; }
@@ -42,30 +48,6 @@
   background: var(--uzi-surface-1, var(--panel));
   box-shadow: 0 12px 28px rgb(0 0 0 / .2);
 }
-@media (max-width: 64rem) {
-  .bar { grid-template-columns: minmax(0, 1fr) max-content; }
-  .leading { grid-column: 1; }
-  .actions { flex-wrap: wrap; }
-  .search { grid-column: 1; grid-row: 2; }
-  .actions { grid-column: 2; grid-row: 2; }
-}
 @media (max-width: 40rem) {
-  .bar { grid-template-columns: minmax(0, 1fr); }
-  .leading, .search, .actions { grid-column: 1; grid-row: auto; }
-  .actions { justify-content: flex-start; flex-wrap: wrap; }
   .panel { left: 0; right: auto; width: min(28rem, calc(100vw - 2rem)); }
-}
-
-/* A toolbar may omit any slot; unused grid columns must not reserve space. */
-@media (min-width: 64.001rem) {
-  .bar.noLeading { grid-template-columns: minmax(0, 1fr) max-content; }
-  .bar.noSearch { grid-template-columns: minmax(0, 1fr) max-content; }
-  .bar.noLeading.noActions,
-  .bar.noSearch.noActions { grid-template-columns: minmax(0, 1fr); }
-}
-@media (min-width: 40.001rem) and (max-width: 64rem) {
-  .bar.noLeading .search { grid-column: 1; grid-row: 1; }
-  .bar.noLeading .actions { grid-column: 2; grid-row: 1; }
-  .bar.noSearch .leading { grid-column: 1; grid-row: 1; }
-  .bar.noSearch .actions { grid-column: 2; grid-row: 1; }
 }
