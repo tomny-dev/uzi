@@ -97,6 +97,29 @@ jobs:
           node scripts/prepare-cloudflare-demo.mjs
           pnpm dlx wrangler@4.163.0 d1 migrations apply DB --local --config examples/cloudflare-app/wrangler.jsonc --persist-to "$RUNNER_TEMP/uzi-example-d1"
 
+      - name: Smoke-test Cloudflare example in local Worker runtime
+        env:
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/uzi-example-worker.log"
+          setsid pnpm dlx wrangler@4.163.0 dev --local --ip 127.0.0.1 --port 8787 --config examples/cloudflare-app/wrangler.jsonc --persist-to "$RUNNER_TEMP/uzi-example-d1" >"$log" 2>&1 &
+          worker_pid=$!
+          trap 'kill -- -"$worker_pid" 2>/dev/null || true; wait "$worker_pid" 2>/dev/null || true; cat "$log"' EXIT
+          for attempt in {1..60}; do
+            if ! kill -0 "$worker_pid" 2>/dev/null; then
+              echo "Local Worker exited before becoming ready" >&2
+              exit 1
+            fi
+            if curl --fail --silent --max-time 2 --noproxy '*' http://127.0.0.1:8787/api/health >/dev/null; then
+              node scripts/smoke-cloudflare-demo.mjs --local
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Local Worker did not become ready" >&2
+          exit 1
+
       - name: Check Cloudflare demo scripts
         run: |
           node --check scripts/prepare-cloudflare-demo.mjs
