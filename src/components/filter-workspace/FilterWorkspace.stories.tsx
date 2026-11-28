@@ -3,6 +3,7 @@ import { useState } from "react";
 import { FilterBar, FilterChips, FilterPopover } from "./FilterWorkspace";
 import { Input } from "../input/Input";
 import { Select } from "../select/Select";
+import { MultiSelect } from "../multi-select/MultiSelect";
 
 const meta = {
   title: "Foundations/Filter Workspace",
@@ -16,6 +17,8 @@ type Story = StoryObj<typeof meta>;
 export const OddsExplorer: Story = {
   render: () => {
     function Example() {
+      const [books, setBooks] = useState(["a", "b"]);
+      const [team, setTeam] = useState("all");
       const [history, setHistory] = useState("80");
       const [odds, setOdds] = useState("-300");
       const chips = [
@@ -23,8 +26,13 @@ export const OddsExplorer: Story = {
         ...(odds ? [{ id: "odds", label: `Odds ≥ ${odds}` }] : []),
       ];
       return <FilterBar
-        leading={<Select aria-label="Sportsbooks" value="all" onChange={() => {}} fullWidth={false}
-          options={[{ value: "all", label: "All sportsbooks" }]} />}
+        leading={<>
+          <MultiSelect aria-label="Sportsbooks" value={books} onChange={setBooks} fullWidth={false}
+            options={[{ value: "a", label: "Book A" }, { value: "b", label: "Book B" }]}
+            formatValue={selected => selected.length === 2 ? "All sportsbooks" : `${selected.length} selected`} />
+          <Select aria-label="Team" value={team} onChange={setTeam} fullWidth={false}
+            options={[{ value: "all", label: "All teams" }, { value: "home", label: "Home team with a long name" }]} />
+        </>}
         search={<Input type="search" aria-label="Find market" placeholder="Search players or markets" />}
         actions={<>
           <FilterPopover activeCount={chips.length}>
@@ -36,7 +44,7 @@ export const OddsExplorer: Story = {
             </div>
           </FilterPopover>
           <Select aria-label="Sort odds" value="default" onChange={() => {}} fullWidth={false}
-            options={[{ value: "default", label: "Default" }, { value: "best", label: "Best odds" }]} />
+            options={[{ value: "default", label: "Name (A–Z)" }, { value: "best", label: "Best odds" }]} />
         </>}
         activeFilters={<FilterChips chips={chips} onRemove={id => {
           if (id === "history") setHistory("");
@@ -46,4 +54,15 @@ export const OddsExplorer: Story = {
     }
     return <Example />;
   },
+};
+
+/** Exercise actual container width independently of the browser viewport. */
+export const ConstrainedContainer: Story = {
+  ...OddsExplorer,
+  decorators: [(Story) => <div style={{ width: "100%", maxWidth: "45rem" }}><Story /></div>],
+};
+
+export const NarrowContainer: Story = {
+  ...OddsExplorer,
+  decorators: [(Story) => <div style={{ width: "100%", maxWidth: "21rem" }}><Story /></div>],
 };
