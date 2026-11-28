@@ -9,7 +9,7 @@ import styles from "./filter-workspace.module.css";
 export type FilterBarProps = React.HTMLAttributes<HTMLDivElement> & {
   /** Sport/books/scope selectors. */
   leading?: React.ReactNode;
-  /** Search field expands to fill available space. */
+  /** Search grows with available workspace width, bounded when other slots are present. */
   search?: React.ReactNode;
   /** Filter trigger, sort selector, and other trailing controls. */
   actions?: React.ReactNode;
@@ -18,7 +18,7 @@ export type FilterBarProps = React.HTMLAttributes<HTMLDivElement> & {
 };
 
 export function FilterBar({ leading, search, actions, activeFilters, className, children, ...rest }: FilterBarProps) {
-  return <div className={cx(styles.bar, !leading && styles.noLeading, !search && styles.noSearch, !actions && styles.noActions, className)} {...rest}>
+  return <div className={cx(styles.bar, !leading && styles.noLeading, !actions && styles.noActions, className)} {...rest}>
     {leading && <div className={styles.leading}>{leading}</div>}
     {search && <div className={styles.search}>{search}</div>}
     {actions && <div className={styles.actions}>{actions}</div>}
