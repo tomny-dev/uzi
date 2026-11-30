@@ -134,7 +134,7 @@ jobs:
           exit 1
 
       - name: Validate standalone Cloudflare starter export
-        run: node --test scripts/export-cloudflare-starter.test.mjs
+        run: node --test scripts/check-cloudflare-starter.mjs
 
       - name: Check Cloudflare demo scripts
         run: |
