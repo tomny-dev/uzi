@@ -44,6 +44,6 @@ pnpm --filter @tomny-dev/cloudflare build
 node scripts/test-cloudflare-package.mjs
 ```
 
-The last command packs the built private workspace and installs it offline into a temporary consumer outside the monorepo. It checks the package's public TypeScript declarations and Fetch/D1 helper imports without workspace links. That command alone does not publish or start a Worker. CI also stages the packed example, starts a loopback Worker with disposable local D1, and verifies the exported standalone candidate; these checks do not verify a remote binding or registry release.
+The last command packs the built private workspace, verifies the candidate archive identity, SHA-512 integrity and public file allowlist, and installs it offline into a temporary consumer outside the monorepo. It checks the package's public TypeScript declarations and Fetch/D1 helper imports without workspace links. That command alone does not publish or start a Worker. CI also stages the packed example, starts a loopback Worker with disposable local D1, and verifies the exported standalone candidate; these checks do not verify a remote binding or registry release.
 
 See [the platform architecture](../../docs/architecture/cloudflare-platform.md) for the incremental rollout plan.

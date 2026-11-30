@@ -1,9 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { appendFileSync, cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { checkCloudflarePack } from "./check-cloudflare-pack.mjs";
 
 // Install the built tarball outside the workspace, rather than importing dist directly.
 const packageDirectory = fileURLToPath(new URL("../packages/cloudflare/", import.meta.url));
@@ -23,8 +24,13 @@ try {
     cwd: packageDirectory,
     encoding: "utf8",
   }));
+  const manifest = JSON.parse(readFileSync(join(packageDirectory, "package.json"), "utf8"));
+  // Resolve only the expected package archive, never an arbitrary report path.
+  const archive = join(consumer, `tomny-dev-cloudflare-${manifest.version}.tgz`);
+  checkCloudflarePack(manifest, packed, readFileSync(archive));
+  console.log("Cloudflare candidate tarball contents and SHA-512 integrity verified.");
   writeFileSync(join(consumer, "package.json"), JSON.stringify({ private: true, type: "module" }));
-  execFileSync("npm", ["install", "--offline", "--ignore-scripts", "--no-audit", "--no-fund", "--package-lock=false", join(consumer, packed.filename)], {
+  execFileSync("npm", ["install", "--offline", "--ignore-scripts", "--no-audit", "--no-fund", "--package-lock=false", archive], {
     cwd: consumer,
     stdio: "inherit",
   });

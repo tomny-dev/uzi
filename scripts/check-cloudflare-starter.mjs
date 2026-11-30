@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { checkCloudflarePack } from "./check-cloudflare-pack.mjs";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -68,4 +70,23 @@ test("released consumer verification rejects non-exact pins and unknown options 
     assert.equal(result.status, 1, result.stderr);
     assert.match(result.stderr, /Usage: node scripts\/verify-cloudflare-starter-consumer\.mjs/);
   }
+});
+
+test("Cloudflare candidate pack verifies manifest, integrity and public file boundary", () => {
+  const manifest = { name: "@tomny-dev/cloudflare", version: "0.1.0", private: true };
+  const tarball = Buffer.from("synthetic archive fixture");
+  const packed = {
+    name: manifest.name, version: manifest.version, filename: "tomny-dev-cloudflare-0.1.0.tgz",
+    integrity: "sha512-" + createHash("sha512").update(tarball).digest("base64"),
+    files: ["package.json", "README.md", "dist/index.js", "dist/index.d.ts", "dist/errors.js", "dist/errors.d.ts"].map(path => ({ path })),
+  };
+  assert.doesNotThrow(() => checkCloudflarePack(manifest, packed, tarball));
+  assert.throws(() => checkCloudflarePack(manifest, { ...packed, version: "0.2.0" }, tarball));
+  assert.throws(() => checkCloudflarePack(manifest, { ...packed, filename: "../outside.tgz" }, tarball));
+  assert.throws(() => checkCloudflarePack(manifest, packed, Buffer.from("different archive")));
+  for (const path of [".env", "src/index.ts", "dist/.env", "dist/index.test.js", "dist/../secret.js"]) {
+    assert.throws(() => checkCloudflarePack(manifest, { ...packed, files: [...packed.files, { path }] }, tarball));
+  }
+  assert.throws(() => checkCloudflarePack(manifest, { ...packed, files: packed.files.slice(0, 3) }, tarball));
+  assert.throws(() => checkCloudflarePack(manifest, { ...packed, files: [...packed.files, packed.files[0]] }, tarball));
 });
