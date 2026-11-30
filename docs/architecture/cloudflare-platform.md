@@ -48,6 +48,7 @@ Cloudflare is the **default for new full-stack apps**, not a requirement of `@to
 - `pnpm --filter @tomny-dev/cloudflare build`
 - Full repository typecheck, tests and UI/client-boundary build
 - Consumer validation before enabling a publish workflow
+- CI installs the private Cloudflare package tarball outside the monorepo, checks its declarations and Node imports, then stages the built example and applies its migrations to disposable local D1. The actual example Worker runs from that same consumer, not a workspace link. This local check is not remote deployment or downstream adoption.
 
 ## Delivery safety and rollout checkpoints (2026-11-17)
 

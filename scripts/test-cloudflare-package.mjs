@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,7 +9,14 @@ import { fileURLToPath } from "node:url";
 const packageDirectory = fileURLToPath(new URL("../packages/cloudflare/", import.meta.url));
 const require = createRequire(join(packageDirectory, "package.json"));
 const tsc = require.resolve("typescript/lib/tsc.js");
-const consumer = mkdtempSync(join(tmpdir(), "uzi-cloudflare-package-"));
+const args = process.argv.slice(2);
+const stageWorker = args.length === 1 && args[0] === "--stage-worker";
+if (args.length && !stageWorker) throw new Error("Usage: test-cloudflare-package.mjs [--stage-worker]");
+if (stageWorker && (!process.env.RUNNER_TEMP || !process.env.GITHUB_OUTPUT)) {
+  throw new Error("--stage-worker requires a GitHub Actions temporary directory and output file");
+}
+const consumer = mkdtempSync(join(stageWorker ? process.env.RUNNER_TEMP : tmpdir(), "uzi-cloudflare-package-"));
+let retained = false;
 
 try {
   const [packed] = JSON.parse(execFileSync("npm", ["pack", "--ignore-scripts", "--json", "--pack-destination", consumer], {
@@ -46,6 +53,17 @@ if (response.status !== 404 || response.headers.get("cache-control") !== "no-sto
   });
   execFileSync(process.execPath, ["--experimental-strip-types", fixture], { cwd: consumer, stdio: "inherit" });
   console.log("Packed Cloudflare consumer passed type and runtime checks.");
+  if (stageWorker) {
+    // Copy only the already-built example's runtime inputs. In particular, do not
+    // copy its workspace package.json or node_modules: Wrangler must bundle the
+    // tarball installed above, not a workspace link or source file.
+    const example = fileURLToPath(new URL("../examples/cloudflare-app/", import.meta.url));
+    for (const entry of ["worker", "dist", "migrations", "wrangler.jsonc"]) {
+      cpSync(join(example, entry), join(consumer, entry), { recursive: true });
+    }
+    appendFileSync(process.env.GITHUB_OUTPUT, `directory=${consumer}\n`);
+    retained = true;
+  }
 } finally {
-  rmSync(consumer, { recursive: true, force: true });
+  if (!retained) rmSync(consumer, { recursive: true, force: true });
 }
