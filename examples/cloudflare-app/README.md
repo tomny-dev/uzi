@@ -26,6 +26,16 @@ The Vite development server alone does **not** provide the Worker API; use `wran
 
 For public Uzi CI, `scripts/prepare-cloudflare-demo.mjs` supplies a disposable synthetic local D1 configuration, then tests the migration using `--local --persist-to`. No production credentials are used. CI then starts Wrangler's local Worker runtime on `127.0.0.1:8787` with the same disposable D1 state and runs `node scripts/smoke-cloudflare-demo.mjs --local` to verify the built frontend, health endpoint, seeded D1 query, no-store response and unknown API route. The local smoke does not validate a production upgrade, or a successful remote deployment. The CI smoke now runs the packed Cloudflare package inside workerd in an isolated consumer.
 
+### Verify actual released packages
+
+After both exact stable package versions have been published, use the same independent consumer validation as candidate CI, but leave the exported dependency pins intact:
+
+```bash
+node scripts/verify-cloudflare-starter-consumer.mjs --released <exact-uzi-version> <exact-cloudflare-version>
+```
+
+Run on Linux with Node 24 and the repository's pnpm version. The released mode installs from the public npm registry, checks an independent frozen lockfile and both installed package identities, builds and tests the exported app, applies a disposable local D1 migration, and runs loopback Worker smoke tests. It does not publish, access remote D1 or deploy. Use a credential-free environment; failure to resolve either version is a failed verification, not a reason to substitute local tarballs. Without arguments the existing candidate-tarball CI path remains unchanged. A passing candidate test does not establish released-package or downstream adoption acceptance.
+
 ## Production deployment
 
 Provision separate staging/production D1 databases and Worker names. Copy the example into the application repository only after its shared packages are published and the workspace references are replaced. Use the reusable workflow `.github/workflows/cloudflare-deploy.yml` from a **private application repository**, referencing a reviewed version of Uzi. Configure a protected GitHub environment named `production` and store `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` in that environment.

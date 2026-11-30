@@ -7,6 +7,13 @@ import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
+const args = process.argv.slice(2);
+const exactVersion = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+const released = args[0] === "--released";
+if (args.length && (!released || args.length !== 3 || !args.slice(1).every(version => exactVersion.test(version)))) {
+  throw new Error("Usage: node scripts/verify-cloudflare-starter-consumer.mjs [--released <exact-uzi-version> <exact-cloudflare-version>]");
+}
+
 const root = realpathSync(fileURLToPath(new URL("../", import.meta.url)));
 const cloudflare = join(root, "packages/cloudflare");
 const temp = mkdtempSync(join(tmpdir(), "uzi-standalone-consumer-"));
@@ -66,32 +73,41 @@ async function verifyWorkerRuntime() {
 try {
   const ui = manifestAt(root);
   const worker = manifestAt(cloudflare);
-  // Exercise the public exporter exactly as a consumer would, then substitute
-  // only the two unreleased package pins with locally built candidate tarballs.
-  run(process.execPath, [join(root, "scripts/export-cloudflare-starter.mjs"), app, ui.version, worker.version], root);
-  const tarballs = join(app, "candidate-packages");
-  mkdirSync(tarballs);
+  const versions = released ? args.slice(1) : [ui.version, worker.version];
+  const packages = [{ ...ui, version: versions[0] }, { ...worker, version: versions[1] }];
+  // Exercise the public exporter exactly as a consumer would. Candidate mode
+  // substitutes built tarballs; released mode leaves the exact registry pins intact.
+  run(process.execPath, [join(root, "scripts/export-cloudflare-starter.mjs"), app, ...versions], root);
   const manifest = manifestAt(app);
-  for (const [dir, pkg] of [[root, ui], [cloudflare, worker]]) {
-    const [packed] = JSON.parse(execFileSync("npm", ["pack", "--ignore-scripts", "--json", "--pack-destination", tarballs], {
-      cwd: dir, encoding: "utf8",
-    }));
-    assert.equal(packed.name, pkg.name);
-    assert.equal(packed.version, pkg.version);
-    assert.equal(manifest.dependencies[pkg.name], pkg.version);
-    manifest.dependencies[pkg.name] = "file:./candidate-packages/" + packed.filename;
+  for (const pkg of packages) assert.equal(manifest.dependencies[pkg.name], pkg.version);
+  if (!released) {
+    const tarballs = join(app, "candidate-packages");
+    mkdirSync(tarballs);
+    for (const [dir, pkg] of [[root, ui], [cloudflare, worker]]) {
+      const [packed] = JSON.parse(execFileSync("npm", ["pack", "--ignore-scripts", "--json", "--pack-destination", tarballs], {
+        cwd: dir, encoding: "utf8",
+      }));
+      assert.equal(packed.name, pkg.name);
+      assert.equal(packed.version, pkg.version);
+      manifest.dependencies[pkg.name] = "file:./candidate-packages/" + packed.filename;
+    }
+    writeFileSync(join(app, "package.json"), JSON.stringify(manifest, null, 2) + "\n");
   }
-  writeFileSync(join(app, "package.json"), JSON.stringify(manifest, null, 2) + "\n");
-  run("pnpm", ["install", "--lockfile-only", "--ignore-scripts"], app);
+  const registry = released ? ["--registry=https://registry.npmjs.org"] : [];
+  run("pnpm", ["install", "--lockfile-only", "--ignore-scripts", ...registry], app);
   const lock = readFileSync(join(app, "pnpm-lock.yaml"), "utf8");
   assert.doesNotMatch(lock, /(?:workspace:|link:)/);
-  run("pnpm", ["install", "--frozen-lockfile"], app);
+  if (released) assert.doesNotMatch(lock, /(?:file:|candidate-packages)/);
+  run("pnpm", ["install", "--frozen-lockfile", ...registry], app);
   assert.equal(readFileSync(join(app, "pnpm-lock.yaml"), "utf8"), lock);
-  for (const pkg of [ui, worker]) {
+  for (const pkg of packages) {
     const installed = realpathSync(join(app, "node_modules", pkg.name));
     const relativePath = relative(app, installed);
-    assert.ok(relativePath && relativePath !== ".." && !relativePath.startsWith(".." + sep), "Candidate resolved outside standalone consumer");
-    assert.equal(manifestAt(installed).version, pkg.version);
+    assert.ok(relativePath && relativePath !== ".." && !relativePath.startsWith(".." + sep), "Package resolved outside standalone consumer");
+    const installedManifest = manifestAt(installed);
+    assert.equal(installedManifest.name, pkg.name);
+    assert.equal(installedManifest.version, pkg.version);
+    if (released) assert.equal(manifestAt(app).dependencies[pkg.name], pkg.version);
   }
   run("pnpm", ["typecheck"], app);
   run("pnpm", ["test"], app);
@@ -99,7 +115,7 @@ try {
   // The exported config uses a synthetic local database ID. No remote action.
   run("pnpm", ["db:local"], app);
   await verifyWorkerRuntime();
-  console.log("Standalone exported source passed frozen candidate-tarball install, typecheck, tests, build, local migration and actual Worker smoke tests.");
+  console.log(`Standalone exported source passed frozen ${released ? "released-registry" : "candidate-tarball"} install, typecheck, tests, build, local migration and actual Worker smoke tests.`);
 } finally {
   rmSync(temp, { recursive: true, force: true });
 }

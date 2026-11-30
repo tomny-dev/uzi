@@ -55,3 +55,17 @@ test("rejects missing, mutable and workspace versions before creating output", (
     rmSync(temp, { recursive: true, force: true });
   }
 });
+
+
+test("released consumer verification rejects non-exact pins and unknown options before install", () => {
+  const verifier = fileURLToPath(new URL("./verify-cloudflare-starter-consumer.mjs", import.meta.url));
+  for (const args of [
+    ["--released"], ["--released", "1.2.3"], ["--released", "latest", "0.4.5"],
+    ["--released", "1.2.3", "file:../cloudflare"], ["--released", "1.2.3", "^0.4.5"],
+    ["--released", "1.2.3", "0.4.5", "--extra"], ["--unknown"],
+  ]) {
+    const result = spawnSync(process.execPath, [verifier, ...args], { encoding: "utf8", timeout: 5000 });
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /Usage: node scripts\/verify-cloudflare-starter-consumer\.mjs/);
+  }
+});
