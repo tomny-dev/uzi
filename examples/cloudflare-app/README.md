@@ -10,7 +10,7 @@ After both packages have published compatible releases, export this example into
 node scripts/export-cloudflare-starter.mjs ../my-app <exact-uzi-version> <exact-cloudflare-version>
 ```
 
-The exporter pins both package versions and Wrangler, copies only source and migration files, and generates a local-only D1 configuration. Follow the exported README to install and lock dependencies. The Cloudflare package is still private; export generation is tested, but registry installation and real downstream deployment remain pending.
+The exporter pins both package versions and Wrangler, copies only source and migration files, and generates a local-only D1 configuration. Follow the exported README to install and lock dependencies. The Cloudflare package is still private. CI also exercises the exported source in a separate directory with the two built candidate package tarballs, generates and freezes an independent consumer lockfile, typechecks, tests, builds and applies the local D1 migration. This is pre-publication compatibility evidence, not a registry installation or real downstream deployment.
 
 ## Local development
 

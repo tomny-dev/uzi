@@ -136,6 +136,11 @@ jobs:
       - name: Validate standalone Cloudflare starter export
         run: node --test scripts/check-cloudflare-starter.mjs
 
+      - name: Validate standalone source with candidate packages and frozen consumer lockfile
+        env:
+          WRANGLER_SEND_METRICS: "false"
+        run: node scripts/verify-cloudflare-starter-consumer.mjs
+
       - name: Check Cloudflare demo scripts
         run: |
           node --check scripts/prepare-cloudflare-demo.mjs
