@@ -34,6 +34,18 @@ Cloudflare is the **default for new full-stack apps**, not a requirement of `@to
 4. **Publication:** implement trusted publishing for the Cloudflare workspace and a semver/update policy. Package upgrades require downstream CI and deploy; reusable workflow references have a separate versioning lifecycle.
 5. **Optional integrations (deferred):** R2, Queues, cron, Cloudflare Workflows and AI only when validated by a concrete application need.
 
+## Supported package entry points and compatibility
+
+| Package | Public entry points | Runtime / compatibility |
+| --- | --- | --- |
+| `@tomny-dev/uzi` | root React components (including auth UI and AIChat), `/server` theme script, `/utils` class-name helper, `/styles.css` | React 18/19 peer range; ESM and CommonJS JS exports; no optional Worker or server AI harness dependency |
+| `@tomny-dev/ai` | root server-side harness, evidence and opt-in search helpers; see [package API](../../packages/ai/README.md) | Separate server-only ESM package; AI SDK 7 peer; never import it into client UI |
+| `@tomny-dev/cloudflare` | root Worker helpers, binding types and error contract; see [package API](../../packages/cloudflare/README.md) | Private ESM workspace candidate, no released registry version yet; application owns generated bindings and authorization |
+
+The package export maps and published declarations define the supported import surface; internal source paths and generated filenames are not public APIs. Preserve the documented client/server split. CI independently installs the packed UI with React and Vite but without the optional Cloudflare or AI workspaces, checks server exports and SSR rendering, and builds a browser bundle. Full-stack candidate checks run separately. A private package or candidate tarball is not a published version.
+
+Version changes follow each package's independent release process. Fixes preserve the public surface; additive APIs use the project's minor-release convention; removals or incompatible changes require an explicit breaking-change decision, migration instructions and downstream compatibility review. During 0.x development do not assume a minor upgrade is automatically safe. Review exact package pins and the consumer's peer/runtime requirements, freeze its own lockfile, and run its tests/build and appropriate staging checks before rollout. Keep reusable workflow references pinned to a reviewed revision and update them independently from dependencies. Revert an incompatible package/workflow change to the previous verified pins; Worker rollback does not undo D1 migrations.
+
 ## Non-goals
 
 - Duplicating Cloudflare's native D1 API or wrapping arbitrary SQL in a new ORM.

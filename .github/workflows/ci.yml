@@ -146,6 +146,9 @@ jobs:
           node --check scripts/prepare-cloudflare-demo.mjs
           node --check scripts/smoke-cloudflare-demo.mjs
 
+      - name: Validate independent packed UI-only browser and SSR consumer
+        run: node scripts/verify-ui-only-consumer.mjs
+
       - name: Build Storybook
         run: pnpm build-storybook
 
