@@ -133,6 +133,9 @@ jobs:
           echo "Local Worker did not become ready" >&2
           exit 1
 
+      - name: Validate standalone Cloudflare starter export
+        run: node --test scripts/export-cloudflare-starter.test.mjs
+
       - name: Check Cloudflare demo scripts
         run: |
           node --check scripts/prepare-cloudflare-demo.mjs

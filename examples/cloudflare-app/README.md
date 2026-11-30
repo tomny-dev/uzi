@@ -2,6 +2,16 @@
 
 This is a **working in-repository example**, not yet a copy-and-paste standalone template. It depends on Uzi's private/unpublished `@tomny-dev/cloudflare` workspace through `workspace:*`. Do not copy it outside this repository until that package is published and dependencies are replaced with versioned releases.
 
+## Standalone source export
+
+After both packages have published compatible releases, export this example into a new directory outside the workspace:
+
+```bash
+node scripts/export-cloudflare-starter.mjs ../my-app <exact-uzi-version> <exact-cloudflare-version>
+```
+
+The exporter pins both package versions and Wrangler, copies only source and migration files, and generates a local-only D1 configuration. Follow the exported README to install and lock dependencies. The Cloudflare package is still private; export generation is tested, but registry installation and real downstream deployment remain pending.
+
 ## Local development
 
 From the Uzi repository root, install with `pnpm install --frozen-lockfile`, then:
@@ -14,7 +24,7 @@ From the Uzi repository root, install with `pnpm install --frozen-lockfile`, the
 
 The Vite development server alone does **not** provide the Worker API; use `wrangler dev` for end-to-end local testing. The `wrangler@4.163.0` version is intentionally fixed in this example and its workflow templates; when moving the starter into a standalone app, install Wrangler as a devDependency with a lockfile and use `pnpm exec wrangler`.
 
-For public Uzi CI, `scripts/prepare-cloudflare-demo.mjs` supplies a disposable synthetic local D1 configuration, then tests the migration using `--local --persist-to`. No production credentials are used. CI then starts Wrangler's local Worker runtime on `127.0.0.1:8787` with the same disposable D1 state and runs `node scripts/smoke-cloudflare-demo.mjs --local` to verify the built frontend, health endpoint, seeded D1 query, no-store response and unknown API route. The local smoke does not validate a production upgrade, the independently packed package inside workerd, or a successful remote deployment.
+For public Uzi CI, `scripts/prepare-cloudflare-demo.mjs` supplies a disposable synthetic local D1 configuration, then tests the migration using `--local --persist-to`. No production credentials are used. CI then starts Wrangler's local Worker runtime on `127.0.0.1:8787` with the same disposable D1 state and runs `node scripts/smoke-cloudflare-demo.mjs --local` to verify the built frontend, health endpoint, seeded D1 query, no-store response and unknown API route. The local smoke does not validate a production upgrade, or a successful remote deployment. The CI smoke now runs the packed Cloudflare package inside workerd in an isolated consumer.
 
 ## Production deployment
 
