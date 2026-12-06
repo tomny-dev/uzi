@@ -1,12 +1,13 @@
+<!-- Link relevant GitHub issues. Use a Conventional Commit PR title and squash title: fix/feat for package behavior, docs/ci/test/chore for non-release work; mark intentional breaking changes. -->
+
+<!-- Target 50–100 words. Focus on outcomes, not implementation history. Remove unused sections; preserve unique evidence and bot-managed content. -->
+
 ## Summary
 
-<!-- Provide a brief summary of the changes and the motivation behind them. -->
-
-## Release Title Check
-
-- [ ] If this PR changes published package behavior, the PR title is a Conventional Commit such as `fix: ...` or `feat: ...`.
-- [ ] If this PR is docs, CI, tests, or chores only, the PR title uses an appropriate non-release type such as `docs: ...`, `ci: ...`, or `chore: ...`.
+<!-- What changed and why? Use 1–3 short bullets. -->
 
 ## Validation
 
-<!-- Describe how you validated your changes (e.g., manual testing, unit tests, etc.) -->
+<!-- Actual results, tested revision and CI links; disclose pending, failed or skipped checks. -->
+
+<!-- Add Visual evidence (screenshots or evidence links), Remaining work, or risks/migration/deployment notes only when applicable. Merge does not establish operational acceptance. -->
