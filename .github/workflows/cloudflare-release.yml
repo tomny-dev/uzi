@@ -1,0 +1,62 @@
+name: Release Cloudflare package
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact reviewed Cloudflare package version
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-cloudflare
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: npm-cloudflare
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.x"
+          registry-url: https://registry.npmjs.org
+      - name: Validate release identity and authorization
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: node scripts/check-cloudflare-release.mjs
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Verify Cloudflare package and standalone consumer
+        run: |
+          pnpm --filter @tomny-dev/cloudflare lint
+          pnpm --filter @tomny-dev/cloudflare test
+          pnpm --filter @tomny-dev/cloudflare build
+          pnpm build
+          node scripts/test-cloudflare-package.mjs
+          node scripts/verify-cloudflare-starter-consumer.mjs
+      - name: Pack and verify release archive
+        run: |
+          mkdir -p "$RUNNER_TEMP/cloudflare-release"
+          cd packages/cloudflare
+          npm pack --ignore-scripts --json --pack-destination "$RUNNER_TEMP/cloudflare-release" > "$RUNNER_TEMP/cloudflare-release/pack.json"
+          cd ../..
+          node scripts/check-cloudflare-release.mjs "$RUNNER_TEMP/cloudflare-release"
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+      - name: Publish verified archive using npm trusted publishing
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          npm publish "$RUNNER_TEMP/cloudflare-release/tomny-dev-cloudflare-$RELEASE_VERSION.tgz" --access public --provenance --ignore-scripts
