@@ -11,6 +11,9 @@ jobs:
   deploy-demo:
     if: github.ref == 'refs/heads/main'
     uses: ./.github/workflows/cloudflare-deploy.yml
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     with:
       app_directory: examples/cloudflare-app
       pnpm_version: '8.15.8'
