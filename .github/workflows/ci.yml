@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }} # Never cancel main migrations.
 
 jobs:
   build:
@@ -154,3 +154,16 @@ jobs:
 
       - name: Pack package
         run: mkdir -p package-artifacts && npm pack --pack-destination package-artifacts
+
+  deploy-demo:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/cloudflare-deploy.yml
+    with:
+      app_directory: examples/cloudflare-app
+      pnpm_version: '8.15.8'
+      database_binding: DB
+      environment_name: uzi-demo
+      wrangler_config: wrangler.demo.jsonc
+      build_workspace_dependencies: true
+      smoke_script: scripts/smoke-cloudflare-demo.mjs

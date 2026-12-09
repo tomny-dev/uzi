@@ -37,11 +37,12 @@ try {
   );
 
   const defaults = {
+    DEPLOY_ENVIRONMENT: "uzi-demo",
     WRANGLER_CONFIG: filename,
     DATABASE_BINDING: "DB",
     EXPECTED_WORKER_NAME: "uzi-demo-ci",
     EXPECTED_DATABASE_ID: databaseId,
-    SMOKE_URL: "https://uzi-demo-ci.example.workers.dev/api/health",
+    SMOKE_URL: "https://uzi-demo-ci.example.workers.dev/",
   };
 
   function validate(overrides = {}) {
@@ -62,11 +63,15 @@ try {
     ["missing HTTPS", { SMOKE_URL: "http://uzi-demo-ci.example.workers.dev/api/health" }],
     ["unrelated Worker", { SMOKE_URL: "https://other-worker.example.workers.dev/api/health" }],
     ["missing DB", { DATABASE_BINDING: "OTHER_DB" }],
+    ["missing Worker", { EXPECTED_WORKER_NAME: "" }],
+    ["missing D1 ID", { EXPECTED_DATABASE_ID: "" }],
+    ["custom demo domain", { SMOKE_URL: "https://example.com/" }],
+    ["demo non-root URL", { SMOKE_URL: "https://uzi-demo-ci.example.workers.dev/api/health" }],
   ]) {
     const result = validate(changes);
     assert.notEqual(result.status, 0, `${label}: should reject before remote D1 writes`);
   }
-  console.log("Protected Cloudflare deployment resource guard passed 6 cases");
+  console.log("Protected Cloudflare deployment resource guard passed 10 cases");
 } finally {
   rmSync(fixtureDir, { recursive: true, force: true });
 }
