@@ -50,6 +50,9 @@ jobs:
           pnpm --workspace-root run --if-present build
           pnpm --dir "$APP_DIRECTORY" run typecheck
 
+      - name: Validate bounded Cloudflare endpoint readiness
+        run: node scripts/test-cloudflare-readiness.mjs
+
       - name: Validate Cloudflare protected deployment resource guard
         run: node scripts/test-cloudflare-deploy-gate.mjs
 
