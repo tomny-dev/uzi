@@ -4,10 +4,12 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkCloudflarePack } from "./check-cloudflare-pack.mjs";
+import { checkPlatformPack } from "./check-platform-pack.mjs";
 
-// Install the built tarball outside the workspace, rather than importing dist directly.
-const packageDirectory = fileURLToPath(new URL("../packages/cloudflare/", import.meta.url));
+// Install the built consolidated tarball outside the workspace, rather than
+// importing dist directly. Run `pnpm build` first so dist/ carries both
+// platform modules.
+const packageDirectory = fileURLToPath(new URL("../", import.meta.url));
 const require = createRequire(join(packageDirectory, "package.json"));
 const tsc = require.resolve("typescript/lib/tsc.js");
 const args = process.argv.slice(2);
@@ -26,18 +28,18 @@ try {
   }));
   const manifest = JSON.parse(readFileSync(join(packageDirectory, "package.json"), "utf8"));
   // Resolve only the expected package archive, never an arbitrary report path.
-  const archive = join(consumer, `tomny-dev-cloudflare-${manifest.version}.tgz`);
-  checkCloudflarePack(manifest, packed, readFileSync(archive));
-  console.log("Cloudflare candidate tarball contents and SHA-512 integrity verified.");
+  const archive = join(consumer, `tomny-dev-uzi-${manifest.version}.tgz`);
+  checkPlatformPack(manifest, packed, readFileSync(archive));
+  console.log("Consolidated Uzi candidate tarball contents and SHA-512 integrity verified.");
   writeFileSync(join(consumer, "package.json"), JSON.stringify({ private: true, type: "module" }));
-  execFileSync("npm", ["install", "--offline", "--ignore-scripts", "--no-audit", "--no-fund", "--package-lock=false", archive], {
+  execFileSync("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund", "--package-lock=false", archive], {
     cwd: consumer,
     stdio: "inherit",
   });
 
   const fixture = join(consumer, "consumer.mts");
   writeFileSync(fixture, `
-import { apiError, requireD1, MissingBindingError, type ApiErrorBody, type D1DatabaseLike } from "@tomny-dev/cloudflare";
+import { apiError, requireD1, MissingBindingError, type ApiErrorBody, type D1DatabaseLike } from "@tomny-dev/uzi/cloudflare";
 
 const db: D1DatabaseLike = { prepare() { throw new Error("not called"); } };
 if (requireD1({ DB: db }, "DB") !== db) throw new Error("D1 binding mismatch");
@@ -58,7 +60,7 @@ if (response.status !== 404 || response.headers.get("cache-control") !== "no-sto
     stdio: "inherit",
   });
   execFileSync(process.execPath, ["--experimental-strip-types", fixture], { cwd: consumer, stdio: "inherit" });
-  console.log("Packed Cloudflare consumer passed type and runtime checks.");
+  console.log("Packed Cloudflare Worker consumer passed type and runtime checks against the consolidated archive.");
   if (stageWorker) {
     // Copy only the already-built example's runtime inputs. In particular, do not
     // copy its workspace package.json or node_modules: Wrangler must bundle the
