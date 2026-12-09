@@ -208,8 +208,8 @@ jobs:
           if (process.env.DEPLOY_ENVIRONMENT === 'uzi-demo') {
             const demoName = /^uzi-demo-[a-z0-9]+(?:-[a-z0-9]+)*$/;
             if (!demoName.test(worker) || !demoName.test(config.d1_databases?.find(db => db.binding === binding)?.database_name || '') ||
-                !url.hostname.endsWith('.workers.dev') || url.port || url.pathname !== '/' || url.search) {
-              throw Error('Uzi demo must use isolated uzi-demo-* resources and a workers.dev root URL');
+                !url.hostname.endsWith('.workers.dev') || url.port || !['/', '/api/health'].includes(url.pathname) || url.search) {
+              throw Error('Uzi demo must use isolated uzi-demo-* resources and a workers.dev health URL');
             }
           }
           if (config.name !== worker) throw Error("Worker name does not match protected environment");
@@ -236,7 +236,10 @@ jobs:
           SMOKE_URL: ${{ vars.CLOUDFLARE_SMOKE_URL }}
         run: |
           set -euo pipefail
-          curl --fail --show-error --silent --retry 3 --retry-delay 3 --max-time 20 --proto '=https' --max-redirs 0 "$SMOKE_URL" >/dev/null
+          status=$(curl --fail --silent --show-error --retry 5 --retry-delay 3 \
+            --max-time 5 --retry-max-time 30 --proto '=https' \
+            --output /dev/null --write-out '%{http_code}' "$SMOKE_URL")
+          [[ "$status" == 2[0-9][0-9] ]] || { echo "::error::Unexpected health HTTP $status"; exit 1; }
           echo "Cloudflare deployment health check passed" >> "$GITHUB_STEP_SUMMARY"
       - name: Run application-specific live smoke tests
         if: inputs.smoke_script != ''

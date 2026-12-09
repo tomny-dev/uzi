@@ -60,9 +60,11 @@ Configure **Settings → Environments → uzi-demo** with main-only deployment r
 
 - `CLOUDFLARE_WORKER_NAME`: `uzi-demo-platform`
 - `CLOUDFLARE_D1_DATABASE_ID`: the UUID in `wrangler.demo.jsonc`
-- `CLOUDFLARE_SMOKE_URL`: `https://uzi-demo-platform.tmyngu11.workers.dev/`
+- `CLOUDFLARE_SMOKE_URL`: `https://uzi-demo-platform.tmyngu11.workers.dev/api/health`
 
 Set environment-only secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` for the intended account. Both demo callers explicitly map these names; no repository-level copies are needed. Use least-privilege credentials and dedicated demo resources; never reuse production data. The protected job verifies committed resource identities and demo naming/URL constraints before remote writes. Missing or mismatched configuration fails closed. Local CI still uses the separate synthetic template and disposable D1. Database migration cannot be rolled back by reverting the Worker.
+
+Use `/api/health` for deployment checks rather than the homepage. The shared workflow uses curl's bounded native retries for transient server/network failures, requires HTTP 2xx without redirects, and fails on persistent or unexpected responses (including 404). The demo accepts the previous root URL for migration compatibility; change it to `/api/health`. The application-specific smoke script separately checks the frontend and seeded database record.
 
 The shared workflow builds workspace dependencies for this in-repo example and runs its existing frontend, Worker health and seeded D1 smoke script after deployment. Downstream apps can optionally supply a repository-relative Node smoke script; it receives the standard Worker name and smoke URL, not deployment credentials. Normal standalone consumers do not need workspace dependency builds. No live deployment is established until these smoke checks pass.
 
