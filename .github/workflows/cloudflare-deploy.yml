@@ -41,13 +41,12 @@ on:
         required: false
         default: refs/heads/main
     secrets:
-      # Credentials come from the environment chosen by the protected deploy job.
-      # Requiring caller-passed secrets would reject environment-only consumers
-      # before GitHub starts that job.
+      # Callers must map both names even when values exist only in the protected environment.
+      # The selected environment supplies the values; the presence check below rejects empty values.
       CLOUDFLARE_API_TOKEN:
-        required: false
+        required: true
       CLOUDFLARE_ACCOUNT_ID:
-        required: false
+        required: true
 
 permissions:
   contents: read
