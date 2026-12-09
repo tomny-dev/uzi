@@ -42,6 +42,14 @@ jobs:
           node --check server.js
           node --input-type=module -e "await import('@hono/node-server')"
 
+      - name: Verify clean demo workspace dependency build
+        run: |
+          set -euo pipefail
+          APP_DIRECTORY=examples/cloudflare-app
+          pnpm --filter "{./$APP_DIRECTORY}^..." --if-present run build
+          pnpm --workspace-root run --if-present build
+          pnpm --dir "$APP_DIRECTORY" run typecheck
+
       - name: Validate Cloudflare protected deployment resource guard
         run: node scripts/test-cloudflare-deploy-gate.mjs
 
