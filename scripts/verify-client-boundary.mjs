@@ -42,6 +42,10 @@ const ai = await import("@tomny-dev/uzi/ai");
 for (const [name, value] of [
   ["requireD1", cloudflare.requireD1],
   ["apiError", cloudflare.apiError],
+  ["readBoundedJson", cloudflare.readBoundedJson],
+  ["isSameOrigin", cloudflare.isSameOrigin],
+  ["createLiteLLMProvider", ai.createLiteLLMProvider],
+  ["normalizeLiteLLMBaseUrl", ai.normalizeLiteLLMBaseUrl],
   ["createHarnessAgent", ai.createHarnessAgent],
   ["createEvidenceRegistry", ai.createEvidenceRegistry],
 ]) {

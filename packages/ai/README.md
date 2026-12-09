@@ -38,6 +38,21 @@ const safe = citations.select(['/minecraft/modpacks/prominence-ii', '/invented']
 - The existing `@tomny-dev/uzi` package remains the UI layer. Uzi's `AIChat` can consume a normal AI SDK stream without depending on the server-side harness.
 - Use `pnpm --filter @tomny-dev/ai lint`, `test`, `build`. No migration to the harness is included in this PR.
 
+## LiteLLM model provider
+
+```ts
+import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
+import { createLiteLLMProvider } from '@tomny-dev/uzi/ai';
+
+const provider = createLiteLLMProvider({
+  baseURL: process.env.LITELLM_BASE_URL!,
+  apiKey: process.env.LITELLM_API_KEY!,
+}, createOpenAICompatible);
+const model = provider(modelId);
+```
+
+Use the application's existing AI SDK adapter. Uzi validates trusted server configuration, normalizes the terminal `/v1` path, and forwards an optional fetch implementation. It does not add a new dependency, read environment variables, cache a provider, select a model, or initiate a network request. Use HTTPS outside trusted isolated development networks. Never derive proxy URLs or keys from model or untrusted input. The model endpoint can contain a proxy path; the MCP search adapter's distinct origin-only requirement is unchanged.
+
 ## Streaming and observability
 
 For apps with existing streaming chat, construct an agent **per authenticated request**
