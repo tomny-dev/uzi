@@ -79,7 +79,11 @@ jobs:
         if: inputs.build_workspace_dependencies
         env:
           APP_DIRECTORY: ${{ inputs.app_directory }}
-        run: pnpm --filter "{./$APP_DIRECTORY}^..." --if-present run build
+        run: |
+          set -euo pipefail
+          pnpm --filter "{./$APP_DIRECTORY}^..." --if-present run build
+          # pnpm recursive filtering excludes the workspace root by default.
+          pnpm --workspace-root run --if-present build
       - name: Check scripts and run application quality gate
         env:
           APP_DIRECTORY: ${{ inputs.app_directory }}
@@ -152,7 +156,11 @@ jobs:
         if: inputs.build_workspace_dependencies
         env:
           APP_DIRECTORY: ${{ inputs.app_directory }}
-        run: pnpm --filter "{./$APP_DIRECTORY}^..." --if-present run build
+        run: |
+          set -euo pipefail
+          pnpm --filter "{./$APP_DIRECTORY}^..." --if-present run build
+          # pnpm recursive filtering excludes the workspace root by default.
+          pnpm --workspace-root run --if-present build
       - name: Build application
         env:
           APP_DIRECTORY: ${{ inputs.app_directory }}
