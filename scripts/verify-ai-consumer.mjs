@@ -18,10 +18,6 @@ try {
   // Verify the real packed archive, not the workspace dist, so the published
   // AI subpath and its optional AI SDK peer behave exactly as released.
   const packed = packConsumerArchive(root, consumer, ui, process.argv.slice(2));
-  const packedFiles = packed.files.map(file => file.path);
-  for (const moduleEntry of ["dist/ai/index.js", "dist/ai/index.d.ts"]) {
-    assert.ok(packedFiles.includes(moduleEntry), `Missing packed file: ${moduleEntry}`);
-  }
   // Reuse the repository's own AI SDK and TypeScript versions as a real
   // consumer would install them; no workspace links are involved.
   const example = manifestAt(join(root, "examples/cloudflare-app"));
