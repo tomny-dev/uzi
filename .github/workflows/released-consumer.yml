@@ -1,0 +1,47 @@
+name: Released consumer acceptance
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/released-consumer.yml'
+      - 'scripts/pack-consumer-archive.mjs'
+      - 'scripts/check-consumer-release.mjs'
+  workflow_dispatch:
+    inputs:
+      uzi_version:
+        description: Exact published Uzi version
+        required: true
+        type: string
+        default: '0.21.0'
+
+permissions:
+  contents: read
+
+jobs:
+  released-consumers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      UZI_VERSION: ${{ inputs.uzi_version || '0.21.0' }}
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.x'
+          cache: pnpm
+      - name: Validate exact version selector
+        run: |
+          node --test scripts/check-consumer-release.mjs
+          node --input-type=module -e 'import { parseConsumerRelease } from "./scripts/pack-consumer-archive.mjs"; parseConsumerRelease(["--released", process.env.UZI_VERSION]);'
+      - name: Install fixture tooling
+        run: pnpm install --frozen-lockfile
+      - name: Verify standalone registry install and local Worker/D1
+        run: node scripts/verify-cloudflare-starter-consumer.mjs --released "$UZI_VERSION"
+      - name: Verify registry archive UI and optional peer boundaries
+        run: node scripts/verify-ui-only-consumer.mjs --released "$UZI_VERSION"
+      - name: Verify registry archive AI consumer
+        run: node scripts/verify-ai-consumer.mjs --released "$UZI_VERSION"
