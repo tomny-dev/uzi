@@ -77,7 +77,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.release.outputs.tag || 'main' }}
+          ref: ${{ needs.release.outputs.tag || github.sha }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -97,6 +97,9 @@ jobs:
             tag="uzi-v$(node -p "require('./.release-please-manifest.json')['.']")"
           fi
           [[ "$tag" == uzi-v* ]]
+          if [[ "$RECOVERY" == true ]]; then
+            git merge-base --is-ancestor "refs/tags/$tag^{commit}" "$GITHUB_SHA"
+          fi
           git checkout --detach "refs/tags/$tag"
           version=$(node -p "require('./package.json').version")
           manifest=$(node -p "require('./.release-please-manifest.json')['.']")
