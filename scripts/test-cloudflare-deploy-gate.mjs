@@ -175,8 +175,7 @@ try {
   assert.equal(wrongid.status, 0, wrongid.stderr || wrongid.stdout);
 
   // Workflow gates: the same explicit selection reaches every Wrangler command,
-  // caller-owned quality never skips required validation, and the optional
-  // authenticated health credential stays scoped to the health check step.
+  // caller-owned quality never skips required validation, and health stays mandatory.
   function stepBlocks(text) {
     const blocks = new Map();
     for (const part of text.split(/\n {6}- name: /).slice(1)) {
@@ -237,23 +236,18 @@ try {
       "quality_validated_by_caller",
     ]);
   }
-  gate("authenticated health path", deploySteps.get("Check deployed application health"), [
-    "HEALTH_TOKEN: ${{ secrets.CLOUDFLARE_HEALTH_TOKEN }}",
-    "Authorization: Bearer $HEALTH_TOKEN",
+  gate("credential-free HTTPS health path", deploySteps.get("Check deployed application health"), [
+    "curl --fail",
+    "--proto '=https'",
+    '[[ "$status" == 2[0-9][0-9] ]]',
   ]);
-  gateReject("health token not delivered to smoke step", deploySteps.get("Run application-specific live smoke tests"), [
+  gateReject("no custom health authentication", deploySteps.get("Check deployed application health"), [
     "HEALTH_TOKEN",
+    "Authorization:",
+    "AUTH_ARGS",
+    "--location",
   ]);
-  assert.equal(
-    workflow.split("CLOUDFLARE_HEALTH_TOKEN").length - 1,
-    2,
-    "CLOUDFLARE_HEALTH_TOKEN must appear only in the workflow_call declaration and the health step",
-  );
-  assert.match(
-    workflow,
-    /CLOUDFLARE_HEALTH_TOKEN:\s*\n\s+description:[^\n]*\n\s+required: false/,
-    "CLOUDFLARE_HEALTH_TOKEN must be an optional workflow_call secret",
-  );
+  assert.doesNotMatch(workflow, /CLOUDFLARE_HEALTH_TOKEN/);
   gateCases += 1;
   assert.ok(workflow.includes("github.ref == inputs.deploy_ref"), "verify job must stay gated to the reviewed deployment ref");
   gateCases += 1;
