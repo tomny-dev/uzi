@@ -4,8 +4,15 @@ on:
   pull_request:
     paths:
       - '.github/workflows/released-consumer.yml'
-      - 'scripts/pack-consumer-archive.mjs'
-      - 'scripts/check-consumer-release.mjs'
+      - 'scripts/*consumer*.mjs'
+      - 'scripts/check-platform-pack.mjs'
+      - 'scripts/export-cloudflare-starter.mjs'
+      - 'scripts/smoke-cloudflare-demo.mjs'
+      - 'examples/cloudflare-app/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.npmrc'
   workflow_dispatch:
     inputs:
       uzi_version:
