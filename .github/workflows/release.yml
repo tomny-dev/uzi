@@ -7,16 +7,13 @@ on:
   workflow_dispatch:
     inputs:
       publish_current_version:
-        description: "Publish the version currently in package.json without creating a new GitHub release"
+        description: "Retry publishing the current tagged package version"
         required: true
         type: boolean
         default: false
 
 permissions:
-  contents: write
-  id-token: write
-  issues: write
-  pull-requests: write
+  contents: read
 
 concurrency:
   group: release-main
@@ -24,46 +21,107 @@ concurrency:
 
 jobs:
   release:
-    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' && !(github.event_name == 'workflow_dispatch' && inputs.publish_current_version)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      created: ${{ steps.release.outputs.releases_created }}
+      tag: ${{ steps.release.outputs.tag_name }}
     steps:
       - id: release
         uses: googleapis/release-please-action@v4
         with:
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
+      - name: Synchronize rolling release PR
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+          REPO: ${{ github.repository }}
+          RELEASE_BRANCH: release-please--branches--main--components--uzi
+        run: |
+          set -euo pipefail
+          pr=$(gh pr list --repo "$REPO" --base main --head "$RELEASE_BRANCH" --state open --json number --jq '.[0].number // empty')
+          if [[ -z "$pr" ]]; then
+            exit 0
+          fi
+          base=$(gh api "repos/$REPO/git/ref/heads/main" --jq '.object.sha')
+          behind=$(gh api "repos/$REPO/compare/$base...$RELEASE_BRANCH" --jq '.behind_by')
+          if [[ "$behind" != 0 ]]; then
+            gh api --method POST "repos/$REPO/merges" -f base="$RELEASE_BRANCH" -f head="$base" -f commit_message="chore: synchronize release PR with main" >/dev/null
+          fi
+          behind=$(gh api "repos/$REPO/compare/$base...$RELEASE_BRANCH" --jq '.behind_by')
+          if [[ "$behind" != 0 ]]; then
+            echo "::error::Release PR #$pr is still behind main"
+            exit 1
+          fi
+
+  publish:
+    needs: release
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && ((needs.release.result == 'success' && needs.release.outputs.created == 'true') || (github.event_name == 'workflow_dispatch' && inputs.publish_current_version)) }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
       - uses: actions/checkout@v4
-        if: ${{ steps.release.outputs.releases_created == 'true' || steps.release.outputs.release_created == 'true' || (github.event_name == 'workflow_dispatch' && inputs.publish_current_version) }}
+        with:
+          ref: ${{ needs.release.outputs.tag || 'main' }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Select exact release revision
+        env:
+          RELEASE_TAG: ${{ needs.release.outputs.tag }}
+          RECOVERY: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_current_version }}
+        run: |
+          set -euo pipefail
+          tag="$RELEASE_TAG"
+          if [[ "$RECOVERY" == true ]]; then
+            tag="uzi-v$(node -p "require('./.release-please-manifest.json')['.']")"
+          fi
+          [[ "$tag" == uzi-v* ]]
+          git checkout --detach "refs/tags/$tag"
+          version=$(node -p "require('./package.json').version")
+          manifest=$(node -p "require('./.release-please-manifest.json')['.']")
+          [[ "$tag" == "uzi-v$version" && "$version" == "$manifest" ]]
 
       - uses: pnpm/action-setup@v4
-        if: ${{ steps.release.outputs.releases_created == 'true' || steps.release.outputs.release_created == 'true' || (github.event_name == 'workflow_dispatch' && inputs.publish_current_version) }}
 
       - uses: actions/setup-node@v4
-        if: ${{ steps.release.outputs.releases_created == 'true' || steps.release.outputs.release_created == 'true' || (github.event_name == 'workflow_dispatch' && inputs.publish_current_version) }}
         with:
           node-version: "24.x"
           registry-url: "https://registry.npmjs.org"
 
-      - name: Use current npm
-        if: ${{ steps.release.outputs.releases_created == 'true' || steps.release.outputs.release_created == 'true' || (github.event_name == 'workflow_dispatch' && inputs.publish_current_version) }}
-        run: npm install -g npm@latest
+      - name: Check whether the version is already published
+        id: registry
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          output=$(mktemp)
+          errors=$(mktemp)
+          if npm view "@tomny-dev/uzi@$version" version --json >"$output" 2>"$errors"; then
+            if [[ -s "$output" ]]; then
+              node -e 'if (JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")) !== process.argv[2]) process.exit(1)' "$output" "$version"
+              echo "published=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          elif ! grep -q 'E404' "$errors"; then
+            cat "$errors" >&2
+            exit 1
+          fi
+          echo "published=false" >> "$GITHUB_OUTPUT"
 
-      - name: Install dependencies
-        if: ${{ steps.release.outputs.releases_created == 'true' || steps.release.outputs.release_created == 'true' || (github.event_name == 'workflow_dispatch' && inputs.publish_current_version) }}
-        run: pnpm install --frozen-lockfile
-
-      - name: Type check
-        if: ${{ steps.release.outputs.releases_created == 'true' || steps.release.outputs.release_created == 'true' || (github.event_name == 'workflow_dispatch' && inputs.publish_current_version) }}
-        run: pnpm lint
-
-      - name: Test
-        if: ${{ steps.release.outputs.releases_created == 'true' || steps.release.outputs.release_created == 'true' || (github.event_name == 'workflow_dispatch' && inputs.publish_current_version) }}
-        run: pnpm test
-
-      - name: Build
-        if: ${{ steps.release.outputs.releases_created == 'true' || steps.release.outputs.release_created == 'true' || (github.event_name == 'workflow_dispatch' && inputs.publish_current_version) }}
-        run: pnpm build
-
-      - name: Publish to npm
-        if: ${{ steps.release.outputs.releases_created == 'true' || steps.release.outputs.release_created == 'true' || (github.event_name == 'workflow_dispatch' && inputs.publish_current_version) }}
-        run: npm publish --access public
+      - name: Validate and publish package
+        if: steps.registry.outputs.published == 'false'
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile
+          pnpm lint
+          pnpm test
+          pnpm build
+          npm publish --access public
