@@ -28,7 +28,7 @@ describe("readBoundedJson", () => {
     expect(await readBoundedJson(request, { maxBytes: 8 })).toEqual({ ok: false, reason: "payload_too_large" });
     expect(request.body.locked).toBe(false);
   });
-  it.each<HeadersInit>([{}, { "content-length": "1" }, { "content-length": "invalid" }])("enforces actual bytes regardless of headers %j", async (headers) => {
+  it.each([new Headers(), new Headers({ "content-length": "1" }), new Headers({ "content-length": "invalid" })])("enforces actual bytes regardless of headers %j", async (headers) => {
     const cancel = vi.fn();
     const request = body([encode('"ééé"'), encode(" ")], headers, cancel);
     expect(await readBoundedJson(request, { maxBytes: 7 })).toEqual({ ok: false, reason: "payload_too_large" });
