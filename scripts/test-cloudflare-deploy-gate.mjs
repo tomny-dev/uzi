@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const workflow = readFileSync(".github/workflows/cloudflare-deploy.yml", "utf8");
+const qualityWorkflow = readFileSync(".github/workflows/cloudflare-quality.yml", "utf8");
 const opener = "node --input-type=module <<'NODE'\n";
 const start = workflow.indexOf(opener);
 if (start < 0) throw Error("Deployment resource check is missing");
@@ -22,6 +23,9 @@ const fixtureDir = mkdtempSync(join(process.cwd(), ".cloudflare-gate-test-"));
 const filename = "wrangler.fixture.jsonc";
 const databaseId = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 
+let behaviorCases = 0;
+let gateCases = 0;
+
 try {
   writeFileSync(
     join(fixtureDir, filename),
@@ -35,11 +39,63 @@ try {
       }],
     }`,
   );
+  writeFileSync(
+    join(fixtureDir, "fixture-env.jsonc"),
+    `{
+      "name": "app-worker-top",
+      "d1_databases": [{
+        "binding": "DB",
+        "database_name": "app-db-top",
+        "database_id": "11111111-1111-4111-8111-111111111111",
+      }],
+      "env": {
+        "dev": {
+          "name": "app-worker-dev",
+          "d1_databases": [{
+            "binding": "DB",
+            "database_name": "app-db-dev",
+            "database_id": "22222222-2222-4222-8222-222222222222",
+          }],
+        },
+        "partial": {
+          "name": "app-worker-partial",
+        },
+        "wrongid": {
+          "name": "app-worker-wrong",
+          "d1_databases": [{
+            "binding": "DB",
+            "database_name": "app-db-wrong",
+            "database_id": "11111111-1111-4111-8111-111111111111",
+          }],
+        },
+        "placeholder": {
+          "name": "replace-with-your-worker-name",
+          "d1_databases": [{
+            "binding": "DB",
+            "database_name": "replace-with-your-d1-name",
+            "database_id": "33333333-3333-4333-8333-333333333333",
+          }],
+        },
+      },
+    }`,
+  );
+  writeFileSync(
+    join(fixtureDir, "fixture-placeholder.jsonc"),
+    `{
+      "name": "replace-with-your-worker-name",
+      "d1_databases": [{
+        "binding": "DB",
+        "database_name": "replace-with-your-d1-name",
+        "database_id": "33333333-3333-4333-8333-333333333333",
+      }],
+    }`,
+  );
 
   const defaults = {
     DEPLOY_ENVIRONMENT: "uzi-demo",
     WRANGLER_CONFIG: filename,
     DATABASE_BINDING: "DB",
+    WRANGLER_ENVIRONMENT: "",
     EXPECTED_WORKER_NAME: "uzi-demo-ci",
     EXPECTED_DATABASE_ID: databaseId,
     SMOKE_URL: "https://uzi-demo-ci.example.workers.dev/api/health",
@@ -54,9 +110,13 @@ try {
     });
   }
 
+  // Backward compatibility: an unset wrangler_environment keeps the documented
+  // top-level-config behavior, including the legacy demo root-URL allowance.
   const legacy = validate({ SMOKE_URL: "https://uzi-demo-ci.example.workers.dev/" });
+  behaviorCases += 1;
   assert.equal(legacy.status, 0, legacy.stderr || legacy.stdout);
   const valid = validate();
+  behaviorCases += 1;
   assert.equal(valid.status, 0, valid.stderr || valid.stdout);
 
   for (const [label, changes] of [
@@ -71,9 +131,144 @@ try {
     ["demo unrelated path", { SMOKE_URL: "https://uzi-demo-ci.example.workers.dev/api/items" }],
   ]) {
     const result = validate(changes);
+    behaviorCases += 1;
     assert.notEqual(result.status, 0, `${label}: should reject before remote D1 writes`);
   }
-  console.log("Protected Cloudflare deployment resource guard passed 11 cases");
+
+  // Explicit named Wrangler environment selection: identity comes from the
+  // selected env block, never implicitly from the top-level config.
+  const production = {
+    DEPLOY_ENVIRONMENT: "production",
+    WRANGLER_CONFIG: "fixture-env.jsonc",
+    SMOKE_URL: "https://app.example.com/api/health",
+    EXPECTED_WORKER_NAME: "app-worker-dev",
+    EXPECTED_DATABASE_ID: "22222222-2222-4222-8222-222222222222",
+    WRANGLER_ENVIRONMENT: "dev",
+  };
+  const selected = validate(production);
+  behaviorCases += 1;
+  assert.equal(selected.status, 0, selected.stderr || selected.stdout);
+
+  for (const [label, changes] of [
+    ["top-level Worker name when env selected", { ...production, EXPECTED_WORKER_NAME: "app-worker-top" }],
+    ["top-level D1 ID when env selected", { ...production, EXPECTED_DATABASE_ID: "11111111-1111-4111-8111-111111111111" }],
+    ["missing env block", { ...production, WRANGLER_ENVIRONMENT: "missing" }],
+    ["env block without D1 binding", { ...production, WRANGLER_ENVIRONMENT: "partial" }],
+    ["env name with shell metacharacters", { ...production, WRANGLER_ENVIRONMENT: "dev;id" }],
+    ["env name starting with a dash", { ...production, WRANGLER_ENVIRONMENT: "-dev" }],
+    ["placeholder env identity", { ...production, WRANGLER_ENVIRONMENT: "placeholder", EXPECTED_WORKER_NAME: "replace-with-your-worker-name", EXPECTED_DATABASE_ID: "33333333-3333-4333-8333-333333333333" }],
+    ["placeholder top-level identity", { DEPLOY_ENVIRONMENT: "production", WRANGLER_CONFIG: "fixture-placeholder.jsonc", SMOKE_URL: "https://app.example.com/api/health", EXPECTED_WORKER_NAME: "replace-with-your-worker-name", EXPECTED_DATABASE_ID: "33333333-3333-4333-8333-333333333333" }],
+  ]) {
+    const result = validate(changes);
+    behaviorCases += 1;
+    assert.notEqual(result.status, 0, `${label}: should reject before remote D1 writes`);
+  }
+
+  // Positive control: another env block's own identity is selected and matched.
+  const wrongid = validate({
+    ...production,
+    WRANGLER_ENVIRONMENT: "wrongid",
+    EXPECTED_WORKER_NAME: "app-worker-wrong",
+    EXPECTED_DATABASE_ID: "11111111-1111-4111-8111-111111111111",
+  });
+  behaviorCases += 1;
+  assert.equal(wrongid.status, 0, wrongid.stderr || wrongid.stdout);
+
+  // Workflow gates: the same explicit selection reaches every Wrangler command,
+  // caller-owned quality never skips required validation, and the optional
+  // authenticated health credential stays scoped to the health check step.
+  function stepBlocks(text) {
+    const blocks = new Map();
+    for (const part of text.split(/\n {6}- name: /).slice(1)) {
+      const newline = part.indexOf("\n");
+      const name = (newline < 0 ? part : part.slice(0, newline)).trim();
+      blocks.set(name, part);
+    }
+    return blocks;
+  }
+  const deploySteps = stepBlocks(workflow);
+  const qualitySteps = stepBlocks(qualityWorkflow);
+
+  function gate(label, block, needles) {
+    assert.ok(block, `${label}: step is missing from the workflow`);
+    for (const needle of needles) {
+      assert.ok(block.includes(needle), `${label}: missing ${needle}`);
+    }
+    gateCases += 1;
+  }
+  function gateReject(label, block, needles) {
+    assert.ok(block, `${label}: step is missing from the workflow`);
+    for (const needle of needles) {
+      assert.ok(!block.includes(needle), `${label}: unexpectedly contains ${needle}`);
+    }
+    gateCases += 1;
+  }
+
+  const envSelection = [
+    'WRANGLER_ENVIRONMENT: ${{ inputs.wrangler_environment }}',
+    'ENV_ARGS=(--env "$WRANGLER_ENVIRONMENT")',
+    '"${ENV_ARGS[@]}"',
+  ];
+  gate("deploy local migration", deploySteps.get("Apply migrations to fresh local D1 first"), envSelection);
+  gate("deploy remote migration and Worker deploy", deploySteps.get("Migrate remote D1, then deploy Worker"), [
+    ...envSelection,
+    'd1 migrations apply "$DATABASE_BINDING" --remote "${ENV_ARGS[@]}"',
+    'deploy "${ENV_ARGS[@]}" --config',
+  ]);
+  gate("quality workflow local migration", qualitySteps.get("Verify D1 migrations against fresh local database"), envSelection);
+  gate("identity validation", deploySteps.get("Refuse mismatched environment resources before remote writes"), [
+    'WRANGLER_ENVIRONMENT: ${{ inputs.wrangler_environment }}',
+    "Invalid Wrangler environment name",
+    "Selected Wrangler environment is missing from the config",
+    "must declare its own Worker name",
+    "/replace|placeholder|changeme/i",
+  ]);
+  gate("caller-owned quality gate", deploySteps.get("Check scripts and run application quality gate"), [
+    "inputs.quality_validated_by_caller",
+  ]);
+  for (const stepName of [
+    "Apply migrations to fresh local D1 first",
+    "Refuse mismatched environment resources before remote writes",
+    "Migrate remote D1, then deploy Worker",
+    "Check deployed application health",
+    "Run application-specific live smoke tests",
+  ]) {
+    gateReject(`required validation not skippable (${stepName})`, deploySteps.get(stepName), [
+      "quality_validated_by_caller",
+    ]);
+  }
+  gate("authenticated health path", deploySteps.get("Check deployed application health"), [
+    "HEALTH_TOKEN: ${{ secrets.CLOUDFLARE_HEALTH_TOKEN }}",
+    "Authorization: Bearer $HEALTH_TOKEN",
+  ]);
+  gateReject("health token not delivered to smoke step", deploySteps.get("Run application-specific live smoke tests"), [
+    "HEALTH_TOKEN",
+  ]);
+  assert.equal(
+    workflow.split("CLOUDFLARE_HEALTH_TOKEN").length - 1,
+    2,
+    "CLOUDFLARE_HEALTH_TOKEN must appear only in the workflow_call declaration and the health step",
+  );
+  assert.match(
+    workflow,
+    /CLOUDFLARE_HEALTH_TOKEN:\s*\n\s+description:[^\n]*\n\s+required: false/,
+    "CLOUDFLARE_HEALTH_TOKEN must be an optional workflow_call secret",
+  );
+  gateCases += 1;
+  assert.ok(workflow.includes("github.ref == inputs.deploy_ref"), "verify job must stay gated to the reviewed deployment ref");
+  gateCases += 1;
+  for (const text of [workflow, qualityWorkflow]) {
+    assert.match(
+      text,
+      /wrangler_environment:\s*\n\s+description:[^\n]*\n\s+type: string\s*\n\s+required: false\s*\n\s+default: ''/,
+      "wrangler_environment must be an optional string input defaulting to the top-level config",
+    );
+  }
+  gateCases += 1;
+
+  console.log(
+    `Protected Cloudflare deployment resource guard passed ${behaviorCases} behavior cases and ${gateCases} workflow gates`,
+  );
 } finally {
   rmSync(fixtureDir, { recursive: true, force: true });
 }

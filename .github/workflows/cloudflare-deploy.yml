@@ -21,6 +21,11 @@ on:
         type: string
         required: false
         default: wrangler.jsonc
+      wrangler_environment:
+        description: Explicit named Wrangler environment (env block) selected consistently for local migration, identity validation, remote migration and deploy; the config must declare that environment's own Worker name and D1 binding
+        type: string
+        required: false
+        default: ''
       wrangler_version:
         description: Exact reviewed Wrangler version
         type: string
@@ -28,6 +33,11 @@ on:
         default: 4.163.0
       build_workspace_dependencies:
         description: Build app workspace dependencies before application checks and build
+        type: boolean
+        required: false
+        default: false
+      quality_validated_by_caller:
+        description: Set only when the caller's own reviewed quality gate already ran the app's typecheck, tests and lint for this commit; never skips local migration, identity validation, build, health or smoke checks
         type: boolean
         required: false
         default: false
@@ -47,6 +57,9 @@ on:
         required: true
       CLOUDFLARE_ACCOUNT_ID:
         required: true
+      CLOUDFLARE_HEALTH_TOKEN:
+        description: Optional environment-only credential for a reviewed authenticated health path; delivered only to the health check step
+        required: false
 
 permissions:
   contents: read
@@ -84,6 +97,7 @@ jobs:
           # pnpm recursive filtering excludes the workspace root by default.
           pnpm --workspace-root run --if-present build
       - name: Check scripts and run application quality gate
+        if: ${{ !inputs.quality_validated_by_caller }}
         env:
           APP_DIRECTORY: ${{ inputs.app_directory }}
         run: |
@@ -123,13 +137,19 @@ jobs:
           DATABASE_BINDING: ${{ inputs.database_binding }}
           WRANGLER_CONFIG: ${{ inputs.wrangler_config }}
           WRANGLER_VERSION: ${{ inputs.wrangler_version }}
+          WRANGLER_ENVIRONMENT: ${{ inputs.wrangler_environment }}
         run: |
           set -euo pipefail
           [[ "$DATABASE_BINDING" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || exit 1
           [[ "$WRANGLER_CONFIG" =~ ^[A-Za-z0-9._-]+\.jsonc?$ ]] || exit 1
           [[ "$WRANGLER_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          ENV_ARGS=()
+          if [[ -n "${WRANGLER_ENVIRONMENT:-}" ]]; then
+            [[ "$WRANGLER_ENVIRONMENT" =~ ^[A-Za-z_][A-Za-z0-9_.-]*$ ]] || exit 1
+            ENV_ARGS=(--env "$WRANGLER_ENVIRONMENT")
+          fi
           test -f "$APP_DIRECTORY/$WRANGLER_CONFIG"
-          pnpm dlx "wrangler@$WRANGLER_VERSION" d1 migrations apply "$DATABASE_BINDING" --local --config "$APP_DIRECTORY/$WRANGLER_CONFIG" --persist-to "$RUNNER_TEMP/cloudflare-deploy-d1"
+          pnpm dlx "wrangler@$WRANGLER_VERSION" d1 migrations apply "$DATABASE_BINDING" --local "${ENV_ARGS[@]}" --config "$APP_DIRECTORY/$WRANGLER_CONFIG" --persist-to "$RUNNER_TEMP/cloudflare-deploy-d1"
 
   deploy:
     needs: verify
@@ -179,6 +199,7 @@ jobs:
           APP_DIRECTORY: ${{ inputs.app_directory }}
           DATABASE_BINDING: ${{ inputs.database_binding }}
           WRANGLER_CONFIG: ${{ inputs.wrangler_config }}
+          WRANGLER_ENVIRONMENT: ${{ inputs.wrangler_environment }}
           DEPLOY_ENVIRONMENT: ${{ inputs.environment_name }}
           EXPECTED_WORKER_NAME: ${{ vars.CLOUDFLARE_WORKER_NAME }}
           EXPECTED_DATABASE_ID: ${{ vars.CLOUDFLARE_D1_DATABASE_ID }}
@@ -190,11 +211,12 @@ jobs:
           import { readFileSync } from "node:fs";
           import ts from "typescript";
           const {
-            WRANGLER_CONFIG: filename, DATABASE_BINDING: binding,
+            WRANGLER_CONFIG: filename, DATABASE_BINDING: binding, WRANGLER_ENVIRONMENT: environment,
             EXPECTED_WORKER_NAME: worker, EXPECTED_DATABASE_ID: databaseId, SMOKE_URL: smokeUrl,
           } = process.env;
           if (!/^[A-Za-z0-9._-]+\.jsonc?$/.test(filename || "")) throw Error("Invalid Wrangler config filename");
           if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(binding || "")) throw Error("Invalid D1 binding");
+          if (environment && !/^[A-Za-z_][A-Za-z0-9_.-]*$/.test(environment)) throw Error("Invalid Wrangler environment name");
           if (!/^[a-z0-9][a-z0-9-]*$/.test(worker || "")) throw Error("Missing/invalid CLOUDFLARE_WORKER_NAME environment variable");
           if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(databaseId || "")) throw Error("Missing/invalid CLOUDFLARE_D1_DATABASE_ID environment variable");
           const url = new URL(smokeUrl || "http://invalid.invalid/");
@@ -205,18 +227,29 @@ jobs:
           const parsed = ts.parseConfigFileTextToJson(filename, readFileSync(filename, "utf8"));
           if (parsed.error) throw Error(ts.flattenDiagnosticMessageText(parsed.error.messageText, "\n"));
           const config = parsed.config;
+          let selected;
+          if (environment) {
+            selected = config.env?.[environment];
+            if (!selected) throw Error("Selected Wrangler environment is missing from the config");
+            if (typeof selected.name !== "string" || !selected.name) throw Error("Selected Wrangler environment must declare its own Worker name");
+          }
+          const effectiveName = selected ? selected.name : config.name;
+          const environmentDatabases = selected ? (selected.d1_databases ?? []) : (config.d1_databases ?? []);
+          const placeholder = (value) => typeof value === "string" && /replace|placeholder|changeme/i.test(value);
           if (process.env.DEPLOY_ENVIRONMENT === 'uzi-demo') {
             const demoName = /^uzi-demo-[a-z0-9]+(?:-[a-z0-9]+)*$/;
-            if (!demoName.test(worker) || !demoName.test(config.d1_databases?.find(db => db.binding === binding)?.database_name || '') ||
+            if (!demoName.test(worker) || !demoName.test(environmentDatabases.find(db => db.binding === binding)?.database_name || '') ||
                 !url.hostname.endsWith('.workers.dev') || url.port || !['/', '/api/health'].includes(url.pathname) || url.search) {
               throw Error('Uzi demo must use isolated uzi-demo-* resources and a workers.dev health URL');
             }
           }
-          if (config.name !== worker) throw Error("Worker name does not match protected environment");
-          const databases = (config.d1_databases ?? []).filter(db => db.binding === binding);
+          if (effectiveName !== worker) throw Error("Worker name does not match protected environment");
+          if (placeholder(effectiveName)) throw Error("Refusing placeholder Worker name in the selected Wrangler configuration");
+          const databases = environmentDatabases.filter(db => db.binding === binding);
           if (databases.length !== 1 || databases[0].database_id !== databaseId) {
             throw Error("D1 binding/database_id does not match protected environment");
           }
+          if (placeholder(databases[0].database_name) || placeholder(databases[0].database_id)) throw Error("Refusing placeholder D1 identity in the selected Wrangler configuration");
           console.log("Worker and D1 match protected environment; remote migration authorized");
           NODE
       - name: Migrate remote D1, then deploy Worker
@@ -225,20 +258,31 @@ jobs:
           DATABASE_BINDING: ${{ inputs.database_binding }}
           WRANGLER_CONFIG: ${{ inputs.wrangler_config }}
           WRANGLER_VERSION: ${{ inputs.wrangler_version }}
+          WRANGLER_ENVIRONMENT: ${{ inputs.wrangler_environment }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          pnpm dlx "wrangler@$WRANGLER_VERSION" d1 migrations apply "$DATABASE_BINDING" --remote --config "$APP_DIRECTORY/$WRANGLER_CONFIG"
-          pnpm dlx "wrangler@$WRANGLER_VERSION" deploy --config "$APP_DIRECTORY/$WRANGLER_CONFIG"
+          ENV_ARGS=()
+          if [[ -n "${WRANGLER_ENVIRONMENT:-}" ]]; then
+            [[ "$WRANGLER_ENVIRONMENT" =~ ^[A-Za-z_][A-Za-z0-9_.-]*$ ]] || exit 1
+            ENV_ARGS=(--env "$WRANGLER_ENVIRONMENT")
+          fi
+          pnpm dlx "wrangler@$WRANGLER_VERSION" d1 migrations apply "$DATABASE_BINDING" --remote "${ENV_ARGS[@]}" --config "$APP_DIRECTORY/$WRANGLER_CONFIG"
+          pnpm dlx "wrangler@$WRANGLER_VERSION" deploy "${ENV_ARGS[@]}" --config "$APP_DIRECTORY/$WRANGLER_CONFIG"
       - name: Check deployed application health
         env:
           SMOKE_URL: ${{ vars.CLOUDFLARE_SMOKE_URL }}
+          HEALTH_TOKEN: ${{ secrets.CLOUDFLARE_HEALTH_TOKEN }}
         run: |
           set -euo pipefail
+          AUTH_ARGS=()
+          if [[ -n "${HEALTH_TOKEN:-}" ]]; then
+            AUTH_ARGS=(--header "Authorization: Bearer $HEALTH_TOKEN")
+          fi
           status=$(curl --fail --silent --show-error --retry 5 --retry-delay 3 \
             --max-time 5 --retry-max-time 30 --proto '=https' \
-            --output /dev/null --write-out '%{http_code}' "$SMOKE_URL")
+            --output /dev/null --write-out '%{http_code}' "${AUTH_ARGS[@]}" "$SMOKE_URL")
           [[ "$status" == 2[0-9][0-9] ]] || { echo "::error::Unexpected health HTTP $status"; exit 1; }
           echo "Cloudflare deployment health check passed" >> "$GITHUB_STEP_SUMMARY"
       - name: Run application-specific live smoke tests
