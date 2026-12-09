@@ -52,22 +52,19 @@ The app must provide `typecheck`, `test`, and `build` scripts, plus a `wrangler.
 
 Remote D1 migrations run **before** Worker deployment and **cannot be rolled back by reverting Worker code**. Use backward-compatible expand/contract migrations and make a recovery plan. The local migration check uses a fresh database and does not replace staged upgrade tests. This workflow does not provision resources, manage app secrets, or generate identifiers.
 
-### Isolated public demo deployment (manual)
+### Isolated public demo deployment
 
-Uzi can deploy this example to a **separate demo-only Worker and D1 database**. The workflow `.github/workflows/cloudflare-demo.yml` is **manual-only** (`workflow_dispatch`), permitted only from the default `main` branch, and requires a dedicated GitHub environment named `uzi-demo`. It never runs for pull requests or on a new PR branch. The workflow is dispatchable on `main` after the starter PR merge; its real deployment must still be verified.
+The example uses its own committed `wrangler.demo.jsonc`, dedicated demo-only Worker and D1 database, and the same reusable deployment workflow as downstream applications. Successful main-branch push CI calls the reusable workflow at the same commit; manual recovery is available through **Actions → Cloudflare demo deployment → Run workflow** on main. PR jobs do not deploy.
 
-Before running it:
+Configure **Settings → Environments → uzi-demo** with main-only deployment restrictions, applicable reviewer protection and the following environment variables:
 
-1. Create a new Cloudflare D1 database named `uzi-demo-<suffix>` and choose an isolated Worker named `uzi-demo-<suffix>`; **do not reuse existing or production resources**.
-2. In GitHub **Settings → Environments → uzi-demo**, restrict deployments to `main` and add reviewer protection if available. Set environment variables `DEMO_WORKER_NAME`, `DEMO_D1_DATABASE_NAME`, `DEMO_D1_DATABASE_ID` (the actual UUID), and `DEMO_URL` (the Worker URL such as `https://uzi-demo-app.<account-subdomain>.workers.dev/`).
-3. Add environment secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. Use a narrowly scoped token with D1 edit, Workers Scripts edit, and required account access, limited to the intended account. Never add it as a public PR secret.
-4. After merging, run **Actions → Cloudflare demo deployment → Run workflow** on `main`. GitHub-hosted runners install, build, validate local migrations, apply the example's migrations to the explicitly configured demo database, deploy the demo Worker, and smoke-test its HTML, `/api/health`, and `/api/items` seeded row.
+- `CLOUDFLARE_WORKER_NAME`: `uzi-demo-platform`
+- `CLOUDFLARE_D1_DATABASE_ID`: the UUID in `wrangler.demo.jsonc`
+- `CLOUDFLARE_SMOKE_URL`: `https://uzi-demo-platform.tmyngu11.workers.dev/`
 
-Missing or invalid configuration fails before migration/deployment. The smoke test fails when the live HTML, API, or D1 record is unavailable. Database migration success is **not** reversible through Worker rollback; keep the demo database disposable. Wrangler's preview and local DB are not the remote demo DB.
+Set environment-only secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` for the intended account. Use least-privilege credentials and dedicated demo resources; never reuse production data. The protected job verifies committed resource identities and demo naming/URL constraints before remote writes. Missing or mismatched configuration fails closed. Local CI still uses the separate synthetic template and disposable D1. Database migration cannot be rolled back by reverting the Worker.
 
-Do **not** add this job to ordinary pull-request CI. Until that manual deployment succeeds, do not claim the real Cloudflare end-to-end path has been validated.
-
-No external deployment is performed by ordinary public Uzi CI.
+The shared workflow builds workspace dependencies for this in-repo example and runs its existing frontend, Worker health and seeded D1 smoke script after deployment. Downstream apps can optionally supply a repository-relative Node smoke script; it receives the standard Worker name and smoke URL, not deployment credentials. Normal standalone consumers do not need workspace dependency builds. No live deployment is established until these smoke checks pass.
 
 ## Reusable workflow callers
 
