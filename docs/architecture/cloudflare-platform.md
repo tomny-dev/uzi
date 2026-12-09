@@ -5,15 +5,15 @@ Tracking issue: [#119](https://github.com/tomny-dev/uzi/issues/119).
 ## Current repository audit (December 2026 update)
 
 - The consolidated `@tomny-dev/uzi` package (first stable consolidated release: `0.21.0`) is the single public package surface: React UI entry points, `/server` and `/utils`, plus the consolidated `@tomny-dev/uzi/cloudflare` and `@tomny-dev/uzi/ai` subpaths compiled from the isolated workspaces into the root published `dist/`. Its client boundary is verified by `scripts/verify-client-boundary.mjs`.
-- `packages/ai` remains the server-only implementation workspace. It keeps its independent published `@tomny-dev/ai` package for existing consumers until migrations and release compatibility are verified; the consolidated `@tomny-dev/uzi/ai` subpath is the recommended entry for new consumers.
+- `packages/ai` is a private, server-only implementation workspace compiled into `@tomny-dev/uzi/ai`. Standalone publishing is retired after the known consumer migrations; previously published versions remain available.
 - `packages/cloudflare` remains a private implementation workspace compiled into `@tomny-dev/uzi/cloudflare`; it has no separate publication.
 - The root `pnpm-workspace.yaml` includes `packages/*`; an additional package does not require a separate repository or root dependency.
-- Existing CI builds the UI and both platform modules on Node 24. Release Please handles the single Uzi package; the legacy AI package keeps its separate publishing workflow.
+- Existing CI builds the UI and both platform modules on Node 24. Release Please handles the single Uzi package; both implementation workspaces are private.
 - A Cloudflare or AI integration must not be added to the UI entrypoint, `/server` export, or Vite UI build without a specific compatibility review.
 
 ## Decision
 
-Keep the **platform source in this repository**, while preserving package/runtime boundaries. Per the owner decision of December 9, 2026, the public surface is consolidated: one `@tomny-dev/uzi` package and release pipeline expose `@tomny-dev/uzi/cloudflare` and `@tomny-dev/uzi/ai` with one stable version. This supersedes the earlier separate Cloudflare publication plan and PR #152. The Cloudflare workspace stays `private: true` as an implementation module; the published legacy `@tomny-dev/ai` package is retained for existing consumers until migrations and release compatibility are verified (no unpublish, no automatic consumer migrations). No standalone platform repository or framework replacement.
+Keep the **platform source in this repository**, while preserving package/runtime boundaries. Per the owner decision of December 9, 2026, the public surface is consolidated: one `@tomny-dev/uzi` package and release pipeline expose `@tomny-dev/uzi/cloudflare` and `@tomny-dev/uzi/ai` with one stable version. This supersedes the earlier separate Cloudflare publication plan and PR #152. Both implementation workspaces are `private: true`. Standalone AI publishing is retired; historical registry releases are retained without unpublishing or rewriting them. No standalone platform repository or framework replacement.
 
 ### Responsibilities
 
@@ -32,7 +32,7 @@ Cloudflare is the **default for new full-stack apps**, not a requirement of `@to
 1. **Foundation (merged #120):** `@tomny-dev/cloudflare` workspace, `requireD1`, `apiError`, tests and documentation. It stays `private: true`; its public surface is the consolidated `@tomny-dev/uzi/cloudflare` subpath.
 2. **First example (merged #123):** the React/Vite + Worker + D1 example and app-owned migration live in this monorepo and consume the consolidated subpath exports. Real remote demo deployment is delivered; released-package consumer validation remains a separate gate.
 3. **Reusable workflows (merged #123; hardening in progress):** reusable `workflow_call` quality and deployment workflows are available. Deploy verification must include required app scripts, a fresh local migration run, protected-environment resource identity checks and a smoke test; use GitHub-hosted runners (`ubuntu-24.04`) for public Uzi CI, especially untrusted pull requests. Never expose private self-hosted Coolify runners to public Uzi workflows; private downstream repositories may independently use their own approved runners. Keep one deploy owner, honor least-privilege permissions and avoid `actions/upload-artifact`.
-4. **Publication:** the consolidated subpaths ship through the existing Uzi Release Please workflow with one version; there is no separate Cloudflare publication. The legacy `@tomny-dev/ai` publication is preserved until downstream migrations and release compatibility are verified. Package upgrades require downstream CI and deploy; reusable workflow references have a separate versioning lifecycle.
+4. **Publication:** the consolidated subpaths ship through the existing Uzi Release Please workflow with one version; neither implementation workspace publishes separately. Package upgrades require downstream CI and deploy; reusable workflow references have a separate versioning lifecycle.
 5. **Optional integrations (deferred):** R2, Queues, cron, Cloudflare Workflows and AI only when validated by a concrete application need.
 
 ## Supported package entry points and compatibility
@@ -42,7 +42,7 @@ Cloudflare is the **default for new full-stack apps**, not a requirement of `@to
 | `@tomny-dev/uzi` | root React components (including auth UI and AIChat), `/server` theme script, `/utils` class-name helper, `/styles.css` | React 18/19 peer range; ESM and CommonJS JS exports; no Worker or server AI harness code in the UI bundle |
 | `@tomny-dev/uzi/cloudflare` | root Worker helpers, binding types and error contract; see [package API](../../packages/cloudflare/README.md) | Server-only ESM subpath of the same published package and version; application owns generated bindings and authorization; no AI SDK dependency |
 | `@tomny-dev/uzi/ai` | root server-side harness, evidence and opt-in search helpers; see [package API](../../packages/ai/README.md) | Server-only ESM subpath of the same published package and version; AI SDK 7 is an **optional** peer (`ai` ^7.0.159); never import it into client UI |
-| `@tomny-dev/ai` (legacy) | Same AI harness API as the `/ai` subpath | Independently published legacy package, retained for existing consumers until migrations and release compatibility are verified; no new versions are required for the consolidated surface |
+| `@tomny-dev/ai` (retired) | Historical standalone releases only | Existing registry versions retained; migrate to `@tomny-dev/uzi/ai` for maintained releases |
 
 The package export maps and published declarations define the supported import surface; internal source paths and generated filenames are not public APIs. Preserve the documented client/server split. The `/cloudflare` and `/ai` entry points support ESM imports only, not CommonJS `require()`; the existing dual-format UI, `/server` and `/utils` exports remain unchanged. CI checks a dependency-free extracted archive to prove the Cloudflare subpath works without the AI SDK and the AI subpath requires it. The independent UI consumer does not declare the AI peer directly, but the existing assistant UI dependencies may install the SDK transitively. Its SSR and browser build verify the server-only platform code stays outside the UI bundle. A separate packed consumer declares the AI SDK peer explicitly and verifies the AI subpath; full-stack candidate checks run the example Worker from the packed archive. A private workspace or candidate tarball is not a published version.
 
@@ -62,7 +62,7 @@ Version changes follow the single Uzi release process for the consolidated surfa
 - `pnpm --filter @tomny-dev/cloudflare build`
 - `pnpm --filter @tomny-dev/ai lint`, `test`, `build`
 - Full repository typecheck, tests and UI/client-boundary build. The platform build cleans generated workspace `dist/` directories before compiling; after a failed or interrupted build, rerun the full build successfully before using or packing its outputs.
-- Consumer validation before enabling a publish workflow
+- Consumer validation before root package publication
 - CI packs the consolidated archive outside the monorepo and checks its declarations and imports for both modules: the Cloudflare Worker/D1 consumer path (`scripts/test-cloudflare-package.mjs`, staged into the actual Worker runtime), the AI consumer path with the AI SDK peer (`scripts/verify-ai-consumer.mjs`), and the dependency-free archive plus UI-only browser/SSR boundary without a direct AI peer declaration (`scripts/verify-ui-only-consumer.mjs`). The standalone starter export is exercised with the candidate tarball and, after publication, with the released version pin. These local checks are not remote deployment or downstream adoption.
 
 ### Published-package acceptance
@@ -73,9 +73,9 @@ For local reproduction on Linux with Node 24 and pnpm:
 
 ```bash
 pnpm install --frozen-lockfile
-node scripts/verify-cloudflare-starter-consumer.mjs --released 0.21.0
-node scripts/verify-ui-only-consumer.mjs --released 0.21.0
-node scripts/verify-ai-consumer.mjs --released 0.21.0
+node scripts/verify-cloudflare-starter-consumer.mjs --released 0.22.0
+node scripts/verify-ui-only-consumer.mjs --released 0.22.0
+node scripts/verify-ai-consumer.mjs --released 0.22.0
 ```
 
 Record the version, registry integrity and actual results. This is separate from candidate CI, remote deployment and downstream workflow adoption.

@@ -1,16 +1,13 @@
-# @tomny-dev/ai
+# Uzi AI (private implementation workspace)
 
 Small server-side integration helpers around **AI SDK 7**. This package lives in the Uzi repository but does not import React or `@tomny-dev/uzi`.
 
-> **Consolidated surface (December 2026):** new consumers should import the same API from `@tomny-dev/uzi/ai`, the subpath of the single published `@tomny-dev/uzi` package, which ships with one stable version and release pipeline. The independently published `@tomny-dev/ai` package below is **retained for existing consumers** until migrations and release compatibility are verified; do not unpublish it and do not start new integrations on it. The dedicated GitHub Actions `Publish AI package` workflow still publishes explicitly versioned legacy releases on merge to `main`; do not use the Uzi UI release job for this package.
+The only maintained public entry point is `@tomny-dev/uzi/ai`. The legacy `@tomny-dev/ai` registry releases remain available for existing installations, but standalone publishing is retired. Migrate to the consolidated Uzi package.
 
 ## Usage in a workspace
 
 ```ts
-// Recommended consolidated entry (same API as the legacy package):
 import { createHarnessAgent, createEvidenceRegistry } from '@tomny-dev/uzi/ai';
-// Legacy entry, preserved for existing consumers:
-// import { createHarnessAgent, createEvidenceRegistry } from '@tomny-dev/ai';
 import { tool } from 'ai';
 
 // The application owns provider configuration, authorization and game tools.
@@ -36,7 +33,7 @@ const safe = citations.select(['/minecraft/modpacks/prominence-ii', '/invented']
 - Consumers own retrieval indexes, domain permissions, identity validation, source verification, conversation storage, rate limiting and deployment.
 - `createEvidenceRegistry` returns a boolean from `addVerified` and defaults to at most three citations from `select` (configurable 0–20). It does not determine if a claim is true. `addVerified` is for sources validated by application data/tool execution; a model's suggested path must never be added unverified.
 - The existing `@tomny-dev/uzi` package remains the UI layer. Uzi's `AIChat` can consume a normal AI SDK stream without depending on the server-side harness.
-- Use `pnpm --filter @tomny-dev/ai lint`, `test`, `build`. No migration to the harness is included in this PR.
+- Use `pnpm --filter @tomny-dev/ai lint`, `test`, `build`. The filter is the private workspace's internal name.
 
 ## LiteLLM model provider
 
@@ -97,7 +94,7 @@ tool to the per-request agent.
 ```ts
 import {
   createHarnessAgent, createSearxngSearch, createWebSearchTool,
-} from '@tomny-dev/ai';
+} from '@tomny-dev/uzi/ai';
 
 const search = createSearxngSearch({
   baseURL: process.env.SEARXNG_BASE_URL!, // trusted server-side HTTPS origin
@@ -159,7 +156,7 @@ invocation or a new MCP client. Applications only supply the trusted proxy
 origin and an authorized virtual key; LiteLLM owns the private MCP connection:
 
 ```ts
-import { createLiteLLMMcpSearch, createWebSearchTool } from '@tomny-dev/ai';
+import { createLiteLLMMcpSearch, createWebSearchTool } from '@tomny-dev/uzi/ai';
 
 const search = createWebSearchTool({
   search: createLiteLLMMcpSearch({
@@ -187,22 +184,7 @@ scoped key can execute the search tool before removing any previous backend.
 
 ## Publishing
 
-Legacy package publication is preserved until downstream migrations and release compatibility are verified:
-
-1. Change the version in `packages/ai/package.json` in a reviewed PR. The
-   package manifest is the source of truth; versions are not bumped implicitly.
-2. Merge to `main` after CI passes. The dedicated
-   `.github/workflows/publish-ai.yml` workflow automatically validates and
-   publishes an unpublished version through npm trusted publishing (OIDC).
-3. The workflow skips versions already on npm and preserves manual
-   `workflow_dispatch` for recovery. No `NPM_TOKEN` is required, and the
-   UI package's release workflow is independent.
-
-The consolidated `@tomny-dev/uzi/ai` subpath is compiled from this workspace
-into the root published archive and ships with the single Uzi release; it
-needs no separate publication and must not produce a duplicate package
-release. Audit downstream `@tomny-dev/ai` imports before retiring legacy
-publication; there are no automatic consumer migrations.
+This workspace is private and never published independently. The root build compiles it into `dist/ai` and the root Release Please workflow publishes `@tomny-dev/uzi` with a single version. Keep its AI SDK peer and server-only boundary intact. Previously published standalone versions are not unpublished or rewritten.
 
 For MCP clients, use the official `@ai-sdk/mcp` package in the consuming
 application. Keep this shared package focused on the AI SDK agent harness,
