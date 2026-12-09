@@ -157,6 +157,9 @@ jobs:
       - name: Validate independent packed UI-only browser and SSR consumer
         run: node scripts/verify-ui-only-consumer.mjs
 
+      - name: Validate independent packed AI consumer with AI SDK peer
+        run: node scripts/verify-ai-consumer.mjs
+
       - name: Build Storybook
         run: pnpm build-storybook
 

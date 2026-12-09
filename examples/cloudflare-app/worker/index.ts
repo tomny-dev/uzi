@@ -1,4 +1,4 @@
-import { apiError, requireD1 } from "@tomny-dev/cloudflare";
+import { apiError, requireD1 } from "@tomny-dev/uzi/cloudflare";
 
 type Item = { id: number; title: string };
 

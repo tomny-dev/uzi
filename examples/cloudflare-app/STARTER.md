@@ -1,6 +1,6 @@
 # Uzi Cloudflare starter
 
-This application owns its Worker, routes and D1 migrations. The exported manifest pins both shared packages and Wrangler. Both package versions must exist in the registry before installation; an export alone is not proof of a released consumer.
+This application owns its Worker, routes and D1 migrations. The exported manifest pins the single consolidated `@tomny-dev/uzi` package and Wrangler. That exact package version must exist in the registry before installation; an export alone is not proof of a released consumer.
 
 ## Local development
 

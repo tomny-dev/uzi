@@ -1,26 +1,26 @@
 # Uzi Cloudflare Worker + D1 example
 
-This is a **working in-repository example**, not yet a copy-and-paste standalone template. It depends on Uzi's private/unpublished `@tomny-dev/cloudflare` workspace through `workspace:*`. Do not copy it outside this repository until that package is published and dependencies are replaced with versioned releases.
+This is a **working in-repository example**, not yet a copy-and-paste standalone template. It consumes the single consolidated `@tomny-dev/uzi` package: UI from the package root and Worker helpers from the `@tomny-dev/uzi/cloudflare` subpath, through `workspace:*` inside this repository. Export it as a standalone app to replace workspace links with one exact released Uzi version pin.
 
 ## Standalone source export
 
-After both packages have published compatible releases, export this example into a new directory outside the workspace:
+After the consolidated Uzi package has published a compatible release, export this example into a new directory outside the workspace with one exact version pin:
 
 ```bash
-node scripts/export-cloudflare-starter.mjs ../my-app <exact-uzi-version> <exact-cloudflare-version>
+node scripts/export-cloudflare-starter.mjs ../my-app <exact-uzi-version>
 ```
 
-The exporter pins both package versions and Wrangler, copies only source and migration files, and generates a local-only D1 configuration. Follow the exported README to install and lock dependencies. The Cloudflare package is still private. CI also exercises the exported source in a separate directory with the two built candidate package tarballs, generates and freezes an independent consumer lockfile, typechecks, tests, builds and applies the local D1 migration. This is pre-publication compatibility evidence, not a registry installation or real downstream deployment.
+The exporter pins the single `@tomny-dev/uzi` version and Wrangler, copies only source and migration files, and generates a local-only D1 configuration. Follow the exported README to install and lock dependencies. CI also exercises the exported source in a separate directory with the built consolidated candidate tarball, generates and freezes an independent consumer lockfile, typechecks, tests, builds and applies the local D1 migration. This is pre-publication compatibility evidence, not a registry installation or real downstream deployment.
 
 ## Local development
 
 From the Uzi repository root, install with `pnpm install --frozen-lockfile`, then:
 
-1. Build `pnpm --filter @tomny-dev/cloudflare build` and `pnpm build` (main Uzi library).
+1. Build the consolidated package with `pnpm build` (compiles the UI, server modules and both platform modules into the root `dist/`).
 2. Replace the Worker name and D1 database ID/name placeholders in `wrangler.jsonc` after provisioning a dedicated D1 database. **Never use an existing production database for the example.** For local-only work, use a valid isolated D1 configuration; the ID is required by the config.
 3. Run `pnpm --dir examples/cloudflare-app db:local` to apply the sample migration to local D1.
 4. Run `pnpm --dir examples/cloudflare-app dev` to build the frontend. Run `pnpm --dir examples/cloudflare-app build`, then `cd examples/cloudflare-app && pnpm dlx wrangler@4.163.0 dev` to serve the static assets and API together.
-5. Run `pnpm --dir examples/cloudflare-app typecheck` and `pnpm --dir examples/cloudflare-app test` to verify Worker API behavior (requires the built Cloudflare workspace package).
+5. Run `pnpm --dir examples/cloudflare-app typecheck` and `pnpm --dir examples/cloudflare-app test` to verify Worker API behavior (requires the built consolidated package).
 
 The Vite development server alone does **not** provide the Worker API; use `wrangler dev` for end-to-end local testing. The `wrangler@4.163.0` version is intentionally fixed in this example and its workflow templates; when moving the starter into a standalone app, install Wrangler as a devDependency with a lockfile and use `pnpm exec wrangler`.
 
@@ -28,17 +28,17 @@ For public Uzi CI, `scripts/prepare-cloudflare-demo.mjs` supplies a disposable s
 
 ### Verify actual released packages
 
-After both exact stable package versions have been published, use the same independent consumer validation as candidate CI, but leave the exported dependency pins intact:
+After the exact stable consolidated Uzi version has been published, use the same independent consumer validation as candidate CI, but leave the exported dependency pin intact:
 
 ```bash
-node scripts/verify-cloudflare-starter-consumer.mjs --released <exact-uzi-version> <exact-cloudflare-version>
+node scripts/verify-cloudflare-starter-consumer.mjs --released <exact-uzi-version>
 ```
 
-Run on Linux with Node 24 and the repository's pnpm version. The released mode installs from the public npm registry, checks an independent frozen lockfile and both installed package identities, builds and tests the exported app, applies a disposable local D1 migration, and runs loopback Worker smoke tests. It does not publish, access remote D1 or deploy. Use a credential-free environment; failure to resolve either version is a failed verification, not a reason to substitute local tarballs. Without arguments the existing candidate-tarball CI path remains unchanged. A passing candidate test does not establish released-package or downstream adoption acceptance.
+Run on Linux with Node 24 and the repository's pnpm version. The released mode installs from the public npm registry, checks an independent frozen lockfile and the installed package identity, builds and tests the exported app, applies a disposable local D1 migration, and runs loopback Worker smoke tests. It does not publish, access remote D1 or deploy. Use a credential-free environment; failure to resolve the version is a failed verification, not a reason to substitute local tarballs. Without arguments the existing candidate-tarball CI path remains unchanged. A passing candidate test does not establish released-package or downstream adoption acceptance.
 
 ## Production deployment
 
-Provision separate staging/production D1 databases and Worker names. Copy the example into the application repository only after its shared packages are published and the workspace references are replaced. Use the reusable workflow `.github/workflows/cloudflare-deploy.yml` from a **private application repository**, referencing a reviewed version of Uzi. Configure a protected GitHub environment named `production` and store `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` in that environment.
+Provision separate staging/production D1 databases and Worker names. Copy the example into the application repository only after the consolidated Uzi package release is published and the workspace references are replaced with that exact version pin. Use the reusable workflow `.github/workflows/cloudflare-deploy.yml` from a **private application repository**, referencing a reviewed version of Uzi. Configure a protected GitHub environment named `production` and store `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` in that environment.
 
 The deployment workflow runs **typecheck, test, build and optional lint/format:check scripts, then local D1 migration verification** before the protected deployment job. The protected job rebuilds, compares Worker name and D1 database ID against GitHub **environment variables**, applies remote migrations and deploys only when the resources match, then runs an HTTPS smoke check.
 

@@ -37,4 +37,14 @@ for (const [format, utils] of [["ESM", esmUtils], ["CommonJS", cjsUtils]]) {
   }
 }
 
-console.log("Verified client and server package boundaries.");
+const cloudflare = await import("@tomny-dev/uzi/cloudflare");
+const ai = await import("@tomny-dev/uzi/ai");
+for (const [name, value] of [
+  ["requireD1", cloudflare.requireD1],
+  ["apiError", cloudflare.apiError],
+  ["createHarnessAgent", ai.createHarnessAgent],
+  ["createEvidenceRegistry", ai.createEvidenceRegistry],
+]) {
+  if (typeof value !== "function") throw new Error("Missing platform export: " + name);
+}
+console.log("Verified client and server package boundaries and platform exports.");

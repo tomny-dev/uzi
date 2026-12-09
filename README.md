@@ -56,18 +56,22 @@ These are representative exports, not an exhaustive API reference. Use the guide
 ## AI harness workspace
 
 This repository also hosts `packages/ai`, a small **server-only** AI SDK 7 integration
-package. It has its own package name, tests and build and does not change the
-published `@tomny-dev/uzi` UI entry points. See
+workspace. Its consolidated public surface is the `@tomny-dev/uzi/ai` subpath of the
+single published Uzi package; the independently published legacy `@tomny-dev/ai`
+package is retained for existing consumers until migrations are verified. Neither
+changes the published `@tomny-dev/uzi` UI entry points. See
 [AI harness workspace](packages/ai/README.md) for usage and release status.
 
 ## Cloudflare platform foundation
 
-This repository now also contains `packages/cloudflare`, an **unpublished, Worker-only**
-integration workspace for typed D1 bindings and standardized API errors.
-It is independent of `@tomny-dev/uzi` UI and `@tomny-dev/ai`; do not import it
-in browser components. See [Cloudflare integration](packages/cloudflare/README.md)
-and [platform architecture](docs/architecture/cloudflare-platform.md).
-The package is intentionally private until its first consumer and release workflow are validated.
+This repository also contains `packages/cloudflare`, a **private, Worker-only**
+integration workspace for typed D1 bindings and standardized API errors. Its
+public surface is the `@tomny-dev/uzi/cloudflare` subpath of the same published
+Uzi package and version; it is independent of the UI bundle and never requires
+the optional AI SDK peer. Do not import it in browser components. See
+[Cloudflare integration](packages/cloudflare/README.md) and
+[platform architecture](docs/architecture/cloudflare-platform.md).
+The workspace itself is intentionally never published separately.
 
 A runnable [Workers + D1 + Uzi example](examples/cloudflare-app/README.md) now
 illustrates a real app API and migration. GitHub-hosted reusable

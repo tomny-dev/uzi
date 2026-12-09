@@ -4,10 +4,10 @@ import { fileURLToPath } from "node:url";
 
 const root = realpathSync(fileURLToPath(new URL("../", import.meta.url)));
 const example = join(root, "examples/cloudflare-app");
-const [destination, uziVersion, cloudflareVersion, ...extra] = process.argv.slice(2);
+const [destination, uziVersion, ...extra] = process.argv.slice(2);
 const exactVersion = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
-if (!destination || extra.length || !exactVersion.test(uziVersion || "") || !exactVersion.test(cloudflareVersion || "")) {
-  throw new Error("Usage: node scripts/export-cloudflare-starter.mjs <new-directory> <exact-uzi-version> <exact-cloudflare-version>");
+if (!destination || extra.length || !exactVersion.test(uziVersion || "")) {
+  throw new Error("Usage: node scripts/export-cloudflare-starter.mjs <new-directory> <exact-uzi-version>");
 }
 const target = resolve(destination);
 const parent = realpathSync(dirname(target));
@@ -25,7 +25,6 @@ manifest.packageManager = packageManager;
 manifest.engines = engines;
 manifest.pnpm = pnpm;
 manifest.dependencies["@tomny-dev/uzi"] = uziVersion;
-manifest.dependencies["@tomny-dev/cloudflare"] = cloudflareVersion;
 manifest.devDependencies.wrangler = wranglerVersion;
 manifest.scripts.dev = "pnpm build && wrangler dev --local --config wrangler.local.jsonc --ip 127.0.0.1";
 manifest.scripts["db:local"] = "wrangler d1 migrations apply DB --local --config wrangler.local.jsonc";

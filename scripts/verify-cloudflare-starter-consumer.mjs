@@ -10,12 +10,11 @@ import { fileURLToPath } from "node:url";
 const args = process.argv.slice(2);
 const exactVersion = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const released = args[0] === "--released";
-if (args.length && (!released || args.length !== 3 || !args.slice(1).every(version => exactVersion.test(version)))) {
-  throw new Error("Usage: node scripts/verify-cloudflare-starter-consumer.mjs [--released <exact-uzi-version> <exact-cloudflare-version>]");
+if (args.length && (!released || args.length !== 2 || !exactVersion.test(args[1]))) {
+  throw new Error("Usage: node scripts/verify-cloudflare-starter-consumer.mjs [--released <exact-uzi-version>]");
 }
 
 const root = realpathSync(fileURLToPath(new URL("../", import.meta.url)));
-const cloudflare = join(root, "packages/cloudflare");
 const temp = mkdtempSync(join(tmpdir(), "uzi-standalone-consumer-"));
 const app = join(temp, "app");
 const manifestAt = (dir) => JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
@@ -72,25 +71,28 @@ async function verifyWorkerRuntime() {
 
 try {
   const ui = manifestAt(root);
-  const worker = manifestAt(cloudflare);
-  const versions = released ? args.slice(1) : [ui.version, worker.version];
-  const packages = [{ ...ui, version: versions[0] }, { ...worker, version: versions[1] }];
+  const versions = released ? args.slice(1) : [ui.version];
+  const packages = [{ ...ui, version: versions[0] }];
   // Exercise the public exporter exactly as a consumer would. Candidate mode
-  // substitutes built tarballs; released mode leaves the exact registry pins intact.
+  // substitutes the built consolidated tarball; released mode leaves the exact
+  // registry pin intact.
   run(process.execPath, [join(root, "scripts/export-cloudflare-starter.mjs"), app, ...versions], root);
   const manifest = manifestAt(app);
   for (const pkg of packages) assert.equal(manifest.dependencies[pkg.name], pkg.version);
+  assert.equal(manifest.dependencies["@tomny-dev/cloudflare"], undefined);
   if (!released) {
     const tarballs = join(app, "candidate-packages");
     mkdirSync(tarballs);
-    for (const [dir, pkg] of [[root, ui], [cloudflare, worker]]) {
-      const [packed] = JSON.parse(execFileSync("npm", ["pack", "--ignore-scripts", "--json", "--pack-destination", tarballs], {
-        cwd: dir, encoding: "utf8",
-      }));
-      assert.equal(packed.name, pkg.name);
-      assert.equal(packed.version, pkg.version);
-      manifest.dependencies[pkg.name] = "file:./candidate-packages/" + packed.filename;
+    const [packed] = JSON.parse(execFileSync("npm", ["pack", "--ignore-scripts", "--json", "--pack-destination", tarballs], {
+      cwd: root, encoding: "utf8",
+    }));
+    assert.equal(packed.name, ui.name);
+    assert.equal(packed.version, ui.version);
+    const packedFiles = packed.files.map(file => file.path);
+    for (const moduleEntry of ["dist/cloudflare/index.js", "dist/ai/index.js"]) {
+      assert.ok(packedFiles.includes(moduleEntry), `Missing consolidated module in packed archive: ${moduleEntry}`);
     }
+    manifest.dependencies[ui.name] = "file:./candidate-packages/" + packed.filename;
     writeFileSync(join(app, "package.json"), JSON.stringify(manifest, null, 2) + "\n");
   }
   const registry = released ? ["--registry=https://registry.npmjs.org"] : [];

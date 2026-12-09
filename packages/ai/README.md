@@ -2,12 +2,15 @@
 
 Small server-side integration helpers around **AI SDK 7**. This package lives in the Uzi repository but does not import React or `@tomny-dev/uzi`.
 
-> Published independently from the UI package. The dedicated GitHub Actions `Publish AI package` workflow automatically publishes an explicitly versioned release on merge to `main`; do not use the Uzi UI release job for this package.
+> **Consolidated surface (December 2026):** new consumers should import the same API from `@tomny-dev/uzi/ai`, the subpath of the single published `@tomny-dev/uzi` package, which ships with one stable version and release pipeline. The independently published `@tomny-dev/ai` package below is **retained for existing consumers** until migrations and release compatibility are verified; do not unpublish it and do not start new integrations on it. The dedicated GitHub Actions `Publish AI package` workflow still publishes explicitly versioned legacy releases on merge to `main`; do not use the Uzi UI release job for this package.
 
 ## Usage in a workspace
 
 ```ts
-import { createHarnessAgent, createEvidenceRegistry } from '@tomny-dev/ai';
+// Recommended consolidated entry (same API as the legacy package):
+import { createHarnessAgent, createEvidenceRegistry } from '@tomny-dev/uzi/ai';
+// Legacy entry, preserved for existing consumers:
+// import { createHarnessAgent, createEvidenceRegistry } from '@tomny-dev/ai';
 import { tool } from 'ai';
 
 // The application owns provider configuration, authorization and game tools.
@@ -169,6 +172,8 @@ scoped key can execute the search tool before removing any previous backend.
 
 ## Publishing
 
+Legacy package publication is preserved until downstream migrations and release compatibility are verified:
+
 1. Change the version in `packages/ai/package.json` in a reviewed PR. The
    package manifest is the source of truth; versions are not bumped implicitly.
 2. Merge to `main` after CI passes. The dedicated
@@ -177,6 +182,12 @@ scoped key can execute the search tool before removing any previous backend.
 3. The workflow skips versions already on npm and preserves manual
    `workflow_dispatch` for recovery. No `NPM_TOKEN` is required, and the
    UI package's release workflow is independent.
+
+The consolidated `@tomny-dev/uzi/ai` subpath is compiled from this workspace
+into the root published archive and ships with the single Uzi release; it
+needs no separate publication and must not produce a duplicate package
+release. Audit downstream `@tomny-dev/ai` imports before retiring legacy
+publication; there are no automatic consumer migrations.
 
 For MCP clients, use the official `@ai-sdk/mcp` package in the consuming
 application. Keep this shared package focused on the AI SDK agent harness,
