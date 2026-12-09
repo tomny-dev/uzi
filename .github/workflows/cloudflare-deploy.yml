@@ -26,6 +26,16 @@ on:
         type: string
         required: false
         default: 4.163.0
+      build_workspace_dependencies:
+        description: Build app workspace dependencies before application checks and build
+        type: boolean
+        required: false
+        default: false
+      smoke_script:
+        description: Optional repository-relative Node smoke script, without deployment credentials
+        type: string
+        required: false
+        default: ''
       deploy_ref:
         type: string
         required: false
@@ -65,6 +75,11 @@ jobs:
           cache: pnpm
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
+      - name: Build application workspace dependencies
+        if: inputs.build_workspace_dependencies
+        env:
+          APP_DIRECTORY: ${{ inputs.app_directory }}
+        run: pnpm --filter "./$APP_DIRECTORY^..." --if-present run build
       - name: Check scripts and run application quality gate
         env:
           APP_DIRECTORY: ${{ inputs.app_directory }}
@@ -124,7 +139,15 @@ jobs:
         run: |
           set -euo pipefail
           pnpm install --frozen-lockfile
-          pnpm --dir "$APP_DIRECTORY" run build
+      - name: Build application workspace dependencies
+        if: inputs.build_workspace_dependencies
+        env:
+          APP_DIRECTORY: ${{ inputs.app_directory }}
+        run: pnpm --filter "./$APP_DIRECTORY^..." --if-present run build
+      - name: Build application
+        env:
+          APP_DIRECTORY: ${{ inputs.app_directory }}
+        run: pnpm --dir "$APP_DIRECTORY" run build
       - name: Require Cloudflare credentials in protected deployment job
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -140,6 +163,7 @@ jobs:
           APP_DIRECTORY: ${{ inputs.app_directory }}
           DATABASE_BINDING: ${{ inputs.database_binding }}
           WRANGLER_CONFIG: ${{ inputs.wrangler_config }}
+          DEPLOY_ENVIRONMENT: ${{ inputs.environment_name }}
           EXPECTED_WORKER_NAME: ${{ vars.CLOUDFLARE_WORKER_NAME }}
           EXPECTED_DATABASE_ID: ${{ vars.CLOUDFLARE_D1_DATABASE_ID }}
           SMOKE_URL: ${{ vars.CLOUDFLARE_SMOKE_URL }}
@@ -165,6 +189,13 @@ jobs:
           const parsed = ts.parseConfigFileTextToJson(filename, readFileSync(filename, "utf8"));
           if (parsed.error) throw Error(ts.flattenDiagnosticMessageText(parsed.error.messageText, "\n"));
           const config = parsed.config;
+          if (process.env.DEPLOY_ENVIRONMENT === 'uzi-demo') {
+            const demoName = /^uzi-demo-[a-z0-9]+(?:-[a-z0-9]+)*$/;
+            if (!demoName.test(worker) || !demoName.test(config.d1_databases?.find(db => db.binding === binding)?.database_name || '') ||
+                !url.hostname.endsWith('.workers.dev') || url.port || url.pathname !== '/' || url.search) {
+              throw Error('Uzi demo must use isolated uzi-demo-* resources and a workers.dev root URL');
+            }
+          }
           if (config.name !== worker) throw Error("Worker name does not match protected environment");
           const databases = (config.d1_databases ?? []).filter(db => db.binding === binding);
           if (databases.length !== 1 || databases[0].database_id !== databaseId) {
@@ -191,3 +222,13 @@ jobs:
           set -euo pipefail
           curl --fail --show-error --silent --retry 3 --retry-delay 3 --max-time 20 --proto '=https' --max-redirs 0 "$SMOKE_URL" >/dev/null
           echo "Cloudflare deployment health check passed" >> "$GITHUB_STEP_SUMMARY"
+      - name: Run application-specific live smoke tests
+        if: inputs.smoke_script != ''
+        env:
+          SMOKE_SCRIPT: ${{ inputs.smoke_script }}
+          CLOUDFLARE_WORKER_NAME: ${{ vars.CLOUDFLARE_WORKER_NAME }}
+          CLOUDFLARE_SMOKE_URL: ${{ vars.CLOUDFLARE_SMOKE_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$SMOKE_SCRIPT" =~ ^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*\.(mjs|js)$ ]] || exit 1
+          node "$SMOKE_SCRIPT"
