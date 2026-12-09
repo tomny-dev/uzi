@@ -4,7 +4,7 @@ Tracking issue: [#119](https://github.com/tomny-dev/uzi/issues/119).
 
 ## Current repository audit (December 2026 update)
 
-- The consolidated `@tomny-dev/uzi` release candidate is the single public package surface: React UI entry points, `/server` and `/utils`, plus the consolidated `@tomny-dev/uzi/cloudflare` and `@tomny-dev/uzi/ai` subpaths compiled from the isolated workspaces into the root published `dist/`. Its client boundary is verified by `scripts/verify-client-boundary.mjs`.
+- The consolidated `@tomny-dev/uzi` package (first stable consolidated release: `0.21.0`) is the single public package surface: React UI entry points, `/server` and `/utils`, plus the consolidated `@tomny-dev/uzi/cloudflare` and `@tomny-dev/uzi/ai` subpaths compiled from the isolated workspaces into the root published `dist/`. Its client boundary is verified by `scripts/verify-client-boundary.mjs`.
 - `packages/ai` remains the server-only implementation workspace. It keeps its independent published `@tomny-dev/ai` package for existing consumers until migrations and release compatibility are verified; the consolidated `@tomny-dev/uzi/ai` subpath is the recommended entry for new consumers.
 - `packages/cloudflare` remains a private implementation workspace compiled into `@tomny-dev/uzi/cloudflare`; it has no separate publication.
 - The root `pnpm-workspace.yaml` includes `packages/*`; an additional package does not require a separate repository or root dependency.
@@ -64,6 +64,21 @@ Version changes follow the single Uzi release process for the consolidated surfa
 - Full repository typecheck, tests and UI/client-boundary build. The platform build cleans generated workspace `dist/` directories before compiling; after a failed or interrupted build, rerun the full build successfully before using or packing its outputs.
 - Consumer validation before enabling a publish workflow
 - CI packs the consolidated archive outside the monorepo and checks its declarations and imports for both modules: the Cloudflare Worker/D1 consumer path (`scripts/test-cloudflare-package.mjs`, staged into the actual Worker runtime), the AI consumer path with the AI SDK peer (`scripts/verify-ai-consumer.mjs`), and the dependency-free archive plus UI-only browser/SSR boundary without a direct AI peer declaration (`scripts/verify-ui-only-consumer.mjs`). The standalone starter export is exercised with the candidate tarball and, after publication, with the released version pin. These local checks are not remote deployment or downstream adoption.
+
+### Published-package acceptance
+
+After an owner-approved stable release, use the read-only **Released consumer acceptance** workflow with the exact version (not a dist-tag or a range). It runs on a GitHub-hosted runner without deployment credentials, downloads the actual registry archive, verifies its SHA-512 against registry metadata, and runs independent consumer fixtures. The standalone starter is installed from its exact registry dependency with a frozen consumer lockfile and uses only loopback Worker/D1 resources. UI/SSR and AI fixtures install the downloaded archive; no local package build is substituted.
+
+For local reproduction on Linux with Node 24 and pnpm:
+
+```bash
+pnpm install --frozen-lockfile
+node scripts/verify-cloudflare-starter-consumer.mjs --released 0.21.0
+node scripts/verify-ui-only-consumer.mjs --released 0.21.0
+node scripts/verify-ai-consumer.mjs --released 0.21.0
+```
+
+Record the version, registry integrity and actual results. This is separate from candidate CI, remote deployment and downstream workflow adoption.
 
 ## Delivery safety and rollout checkpoints (2026-11-17)
 
