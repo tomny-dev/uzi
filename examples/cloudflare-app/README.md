@@ -45,7 +45,7 @@ The deployment workflow runs **typecheck, test, build and optional lint/format:c
 In each GitHub protected environment (for example `production` or `staging`), configure:
 
 - Variables: `CLOUDFLARE_WORKER_NAME`, `CLOUDFLARE_D1_DATABASE_ID`, `CLOUDFLARE_SMOKE_URL` (a public HTTPS health endpoint that returns 2xx).
-- Secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` stored in the **selected protected environment**, scoped to the intended Cloudflare account. The called deploy job reads these directly; environment secrets cannot be forwarded through a reusable-workflow caller.
+- Secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` stored in the **selected protected environment**, scoped to the intended Cloudflare account. The caller must explicitly map both secret names as shown below, even if their values exist only in the environment. The called deploy job selects that environment; its secret values take precedence.
 - Restrict branches, require reviewers where available, and use a **different Worker and database** for each environment.
 
 The app must provide `typecheck`, `test`, and `build` scripts, plus a `wrangler.jsonc` or alternate `wrangler_config` file whose **top-level Worker name and D1 binding** match that environment's variables. Use distinct configuration files for distinct environments; the workflow does not infer or select a `--env` block automatically. An absent/mismatched resource variable causes a failure **before remote writes**. The default `wrangler_version` is pinned to `4.163.0`; downstream consumers can explicitly override it and should move to lockfile-managed Wrangler when practical.
@@ -62,7 +62,7 @@ Configure **Settings → Environments → uzi-demo** with main-only deployment r
 - `CLOUDFLARE_D1_DATABASE_ID`: the UUID in `wrangler.demo.jsonc`
 - `CLOUDFLARE_SMOKE_URL`: `https://uzi-demo-platform.tmyngu11.workers.dev/`
 
-Set environment-only secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` for the intended account. Use least-privilege credentials and dedicated demo resources; never reuse production data. The protected job verifies committed resource identities and demo naming/URL constraints before remote writes. Missing or mismatched configuration fails closed. Local CI still uses the separate synthetic template and disposable D1. Database migration cannot be rolled back by reverting the Worker.
+Set environment-only secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` for the intended account. Both demo callers explicitly map these names; no repository-level copies are needed. Use least-privilege credentials and dedicated demo resources; never reuse production data. The protected job verifies committed resource identities and demo naming/URL constraints before remote writes. Missing or mismatched configuration fails closed. Local CI still uses the separate synthetic template and disposable D1. Database migration cannot be rolled back by reverting the Worker.
 
 The shared workflow builds workspace dependencies for this in-repo example and runs its existing frontend, Worker health and seeded D1 smoke script after deployment. Downstream apps can optionally supply a repository-relative Node smoke script; it receives the standard Worker name and smoke URL, not deployment credentials. Normal standalone consumers do not need workspace dependency builds. No live deployment is established until these smoke checks pass.
 
@@ -97,6 +97,9 @@ permissions:
 jobs:
   deploy:
     uses: tomny-dev/uzi/.github/workflows/cloudflare-deploy.yml@<PINNED_UZI_SHA>
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     with:
       app_directory: .
       database_binding: DB
@@ -105,7 +108,7 @@ jobs:
       deploy_ref: refs/heads/main
 ```
 
-The reusable deploy workflow accepts **environment-only** Cloudflare credentials; its `workflow_call` secret declarations are optional so the caller does not have to pass repository-level secrets. The protected deploy job checks that both credentials exist before remote writes. Keep production Cloudflare secrets out of repository/org secrets and restrict the selected GitHub environment to protected deployment refs.
+The reusable deploy workflow accepts **environment-only** Cloudflare credentials. Both names must be explicitly mapped by callers and are required by `workflow_call`; this checks the mapping, not the value. The selected protected environment supplies the actual values. Do not add duplicate repository-level credentials. The protected deploy job checks that both credentials exist before remote writes. Keep production Cloudflare secrets out of repository/org secrets and restrict the selected GitHub environment to protected deployment refs.
 
 Both reusable workflows require `pnpm_version` because `pnpm/action-setup` otherwise depends on an optional caller `packageManager` field. Set it to the pnpm version supported by the downstream lockfile (for example, `10.0.0` for a pnpm 10 app); the workflow does not impose Uzi's own pnpm version on consumers.
 
