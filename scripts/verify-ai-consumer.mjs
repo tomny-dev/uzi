@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { packConsumerArchive } from "./pack-consumer-archive.mjs";
 
 const root = realpathSync(fileURLToPath(new URL("../", import.meta.url)));
 const manifestAt = dir => JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
@@ -16,15 +17,7 @@ const write = (file, contents) => writeFileSync(join(consumer, file), contents);
 try {
   // Verify the real packed archive, not the workspace dist, so the published
   // AI subpath and its optional AI SDK peer behave exactly as released.
-  const [packed] = JSON.parse(execFileSync("npm", ["pack", "--ignore-scripts", "--json", "--pack-destination", consumer], {
-    cwd: root, encoding: "utf8",
-  }));
-  assert.equal(packed.name, ui.name);
-  assert.equal(packed.version, ui.version);
-  const packedFiles = packed.files.map(file => file.path);
-  for (const moduleEntry of ["dist/ai/index.js", "dist/ai/index.d.ts"]) {
-    assert.ok(packedFiles.includes(moduleEntry), `Missing packed file: ${moduleEntry}`);
-  }
+  const packed = packConsumerArchive(root, consumer, ui, process.argv.slice(2));
   // Reuse the repository's own AI SDK and TypeScript versions as a real
   // consumer would install them; no workspace links are involved.
   const example = manifestAt(join(root, "examples/cloudflare-app"));
@@ -52,7 +45,7 @@ try {
   const installed = realpathSync(join(consumer, "node_modules", ui.name));
   const installedRelative = relative(consumer, installed);
   assert.ok(installedRelative && installedRelative !== ".." && !installedRelative.startsWith(".." + sep));
-  assert.equal(manifestAt(installed).version, ui.version);
+  assert.equal(manifestAt(installed).version, packed.version);
 
   const tsc = createRequire(join(root, "package.json")).resolve("typescript/lib/tsc.js");
   const fixture = join(consumer, "consumer.mts");

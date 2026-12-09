@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rename
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { packConsumerArchive } from "./pack-consumer-archive.mjs";
 
 const root = realpathSync(fileURLToPath(new URL("../", import.meta.url)));
 const manifestAt = dir => JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
@@ -15,11 +16,7 @@ const run = (command, args) => execFileSync(command, args, { cwd: consumer, stdi
 const write = (file, contents) => writeFileSync(join(consumer, file), contents);
 
 try {
-  const [packed] = JSON.parse(execFileSync("npm", ["pack", "--ignore-scripts", "--json", "--pack-destination", consumer], {
-    cwd: root, encoding: "utf8",
-  }));
-  assert.equal(packed.name, ui.name);
-  assert.equal(packed.version, ui.version);
+  const packed = packConsumerArchive(root, consumer, ui, process.argv.slice(2));
 
   // Phase 1: the archive alone, with no dependencies installed at all. This
   // proves the optional-peer contract directly: the Cloudflare subpath is
@@ -80,7 +77,7 @@ console.log("Bare packed archive passed: Cloudflare works with no dependencies; 
   const installedRelative = relative(consumer, installed);
   assert.ok(installedRelative && installedRelative !== ".." && !installedRelative.startsWith(".." + sep));
   const installedManifest = manifestAt(installed);
-  assert.equal(installedManifest.version, ui.version);
+  assert.equal(installedManifest.version, packed.version);
   assert.equal(installedManifest.peerDependenciesMeta.ai.optional, true);
 
   write("server.mjs", `

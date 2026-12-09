@@ -6,6 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { assertStandaloneLockfile } from "./consumer-lockfile.mjs";
 
 const args = process.argv.slice(2);
 const exactVersion = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
@@ -98,8 +99,7 @@ try {
   const registry = released ? ["--registry=https://registry.npmjs.org"] : [];
   run("pnpm", ["install", "--lockfile-only", "--ignore-scripts", ...registry], app);
   const lock = readFileSync(join(app, "pnpm-lock.yaml"), "utf8");
-  assert.doesNotMatch(lock, /(?:workspace:|link:)/);
-  if (released) assert.doesNotMatch(lock, /(?:file:|candidate-packages)/);
+  assertStandaloneLockfile(lock, released);
   run("pnpm", ["install", "--frozen-lockfile", ...registry], app);
   assert.equal(readFileSync(join(app, "pnpm-lock.yaml"), "utf8"), lock);
   for (const pkg of packages) {
