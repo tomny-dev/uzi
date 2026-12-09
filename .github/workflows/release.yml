@@ -38,6 +38,13 @@ jobs:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
+  synchronize:
+    needs: release
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
       - name: Synchronize rolling release PR
         env:
           GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
@@ -74,6 +81,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.x"
+          registry-url: "https://registry.npmjs.org"
+
       - name: Select exact release revision
         env:
           RELEASE_TAG: ${{ needs.release.outputs.tag }}
@@ -91,11 +103,6 @@ jobs:
           [[ "$tag" == "uzi-v$version" && "$version" == "$manifest" ]]
 
       - uses: pnpm/action-setup@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "24.x"
-          registry-url: "https://registry.npmjs.org"
 
       - name: Check whether the version is already published
         id: registry
