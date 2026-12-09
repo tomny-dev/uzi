@@ -42,7 +42,7 @@ try {
     DATABASE_BINDING: "DB",
     EXPECTED_WORKER_NAME: "uzi-demo-ci",
     EXPECTED_DATABASE_ID: databaseId,
-    SMOKE_URL: "https://uzi-demo-ci.example.workers.dev/",
+    SMOKE_URL: "https://uzi-demo-ci.example.workers.dev/api/health",
   };
 
   function validate(overrides = {}) {
@@ -54,6 +54,8 @@ try {
     });
   }
 
+  const legacy = validate({ SMOKE_URL: "https://uzi-demo-ci.example.workers.dev/" });
+  assert.equal(legacy.status, 0, legacy.stderr || legacy.stdout);
   const valid = validate();
   assert.equal(valid.status, 0, valid.stderr || valid.stdout);
 
@@ -66,12 +68,12 @@ try {
     ["missing Worker", { EXPECTED_WORKER_NAME: "" }],
     ["missing D1 ID", { EXPECTED_DATABASE_ID: "" }],
     ["custom demo domain", { SMOKE_URL: "https://example.com/" }],
-    ["demo non-root URL", { SMOKE_URL: "https://uzi-demo-ci.example.workers.dev/api/health" }],
+    ["demo unrelated path", { SMOKE_URL: "https://uzi-demo-ci.example.workers.dev/api/items" }],
   ]) {
     const result = validate(changes);
     assert.notEqual(result.status, 0, `${label}: should reject before remote D1 writes`);
   }
-  console.log("Protected Cloudflare deployment resource guard passed 10 cases");
+  console.log("Protected Cloudflare deployment resource guard passed 11 cases");
 } finally {
   rmSync(fixtureDir, { recursive: true, force: true });
 }
