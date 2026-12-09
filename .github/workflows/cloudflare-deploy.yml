@@ -249,7 +249,9 @@ jobs:
           if (databases.length !== 1 || databases[0].database_id !== databaseId) {
             throw Error("D1 binding/database_id does not match protected environment");
           }
-          if (placeholder(databases[0].database_name) || placeholder(databases[0].database_id)) throw Error("Refusing placeholder D1 identity in the selected Wrangler configuration");
+          // Local-only fixture IDs can be UUID-shaped, so a format check is insufficient.
+          const placeholderDatabaseId = /^(?:00000000-0000-0000-0000-000000000000|00000000-0000-4000-8000-000000000000)$/i.test(databaseId);
+          if (placeholderDatabaseId || placeholder(databases[0].database_name) || placeholder(databases[0].database_id)) throw Error("Refusing placeholder D1 identity in the selected Wrangler configuration");
           console.log("Worker and D1 match protected environment; remote migration authorized");
           NODE
       - name: Migrate remote D1, then deploy Worker

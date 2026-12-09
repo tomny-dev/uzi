@@ -164,6 +164,31 @@ try {
     assert.notEqual(result.status, 0, `${label}: should reject before remote D1 writes`);
   }
 
+  // UUID-shaped local fixtures must never pass the remote identity preflight,
+  // even if the protected variable was accidentally set to the same sentinel.
+  for (const id of [
+    "00000000-0000-0000-0000-000000000000",
+    "00000000-0000-4000-8000-000000000000",
+  ]) {
+    const worker = { name: "app-worker-dev", d1_databases: [{
+      binding: "DB", database_name: "app-db-dev", database_id: id,
+    }] };
+    writeFileSync(join(fixtureDir, "fixture-zero-id.jsonc"), JSON.stringify({
+      ...worker, env: { dev: worker },
+    }));
+    for (const environment of ["", "dev"]) {
+      const result = validate({
+        ...production,
+        WRANGLER_CONFIG: "fixture-zero-id.jsonc",
+        WRANGLER_ENVIRONMENT: environment,
+        EXPECTED_DATABASE_ID: id,
+      });
+      behaviorCases += 1;
+      assert.notEqual(result.status, 0, "placeholder D1 UUID must be rejected");
+      assert.match(result.stderr, /Refusing placeholder D1 identity/);
+    }
+  }
+
   // Positive control: another env block's own identity is selected and matched.
   const wrongid = validate({
     ...production,
