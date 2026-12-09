@@ -57,9 +57,6 @@ on:
         required: true
       CLOUDFLARE_ACCOUNT_ID:
         required: true
-      CLOUDFLARE_HEALTH_TOKEN:
-        description: Optional environment-only credential for a reviewed authenticated health path; delivered only to the health check step
-        required: false
 
 permissions:
   contents: read
@@ -275,16 +272,11 @@ jobs:
       - name: Check deployed application health
         env:
           SMOKE_URL: ${{ vars.CLOUDFLARE_SMOKE_URL }}
-          HEALTH_TOKEN: ${{ secrets.CLOUDFLARE_HEALTH_TOKEN }}
         run: |
           set -euo pipefail
-          AUTH_ARGS=()
-          if [[ -n "${HEALTH_TOKEN:-}" ]]; then
-            AUTH_ARGS=(--header "Authorization: Bearer $HEALTH_TOKEN")
-          fi
           status=$(curl --fail --silent --show-error --retry 5 --retry-delay 3 \
             --max-time 5 --retry-max-time 30 --proto '=https' \
-            --output /dev/null --write-out '%{http_code}' "${AUTH_ARGS[@]}" "$SMOKE_URL")
+            --output /dev/null --write-out '%{http_code}' "$SMOKE_URL")
           [[ "$status" == 2[0-9][0-9] ]] || { echo "::error::Unexpected health HTTP $status"; exit 1; }
           echo "Cloudflare deployment health check passed" >> "$GITHUB_STEP_SUMMARY"
       - name: Run application-specific live smoke tests
