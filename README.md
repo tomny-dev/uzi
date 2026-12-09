@@ -55,12 +55,7 @@ These are representative exports, not an exhaustive API reference. Use the guide
 
 ## AI harness workspace
 
-This repository also hosts `packages/ai`, a small **server-only** AI SDK 7 integration
-workspace. Its consolidated public surface is the `@tomny-dev/uzi/ai` subpath of the
-single published Uzi package; the independently published legacy `@tomny-dev/ai`
-package is retained for existing consumers until migrations are verified. Neither
-changes the published `@tomny-dev/uzi` UI entry points. See
-[AI harness workspace](packages/ai/README.md) for usage and release status.
+`packages/ai` is a private, server-only AI SDK 7 implementation workspace. Its public API is `@tomny-dev/uzi/ai`, shipped with the root Uzi package and release lifecycle. Standalone AI publishing is retired; existing registry releases remain available. See [AI integration](packages/ai/README.md).
 
 ## Cloudflare platform foundation
 

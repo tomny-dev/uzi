@@ -1,7 +1,7 @@
 {
   "name": "@tomny-dev/ai",
   "version": "0.3.0",
-  "private": false,
+  "private": true,
   "type": "module",
   "description": "Server-side AI SDK 7 agent configuration and evidence utilities",
   "sideEffects": false,
@@ -30,9 +30,6 @@
     "ai": "^7.0.159",
     "typescript": "^5.4.3",
     "vitest": "^5.0.3"
-  },
-  "publishConfig": {
-    "access": "public"
   },
   "repository": {
     "type": "git",
