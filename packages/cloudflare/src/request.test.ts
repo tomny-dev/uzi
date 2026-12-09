@@ -2,10 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import { isSameOrigin, readBoundedJson } from "./index.js";
 
 const encode = (value: string) => new TextEncoder().encode(value);
-function body(chunks: Uint8Array[], headers: HeadersInit = {}, cancel?: () => void) {
+function body(chunks: Uint8Array<ArrayBuffer>[], headers: HeadersInit = {}, cancel?: () => void) {
   return {
     headers: new Headers(headers),
-    body: new ReadableStream<Uint8Array>({
+    body: new ReadableStream<Uint8Array<ArrayBuffer>>({
       pull(controller) {
         const next = chunks.shift();
         if (next) controller.enqueue(next);
@@ -24,11 +24,11 @@ describe("readBoundedJson", () => {
       .toEqual({ ok: true, value: { value: "é" } });
   });
   it("rejects declared oversize before reading", async () => {
-    const request = { headers: new Headers({ "content-length": "9" }), body: new ReadableStream<Uint8Array>() };
+    const request = { headers: new Headers({ "content-length": "9" }), body: new ReadableStream<Uint8Array<ArrayBuffer>>() };
     expect(await readBoundedJson(request, { maxBytes: 8 })).toEqual({ ok: false, reason: "payload_too_large" });
     expect(request.body.locked).toBe(false);
   });
-  it.each([{}, { "content-length": "1" }, { "content-length": "invalid" }])("enforces actual bytes regardless of headers %j", async (headers) => {
+  it.each<HeadersInit>([{}, { "content-length": "1" }, { "content-length": "invalid" }])("enforces actual bytes regardless of headers %j", async (headers) => {
     const cancel = vi.fn();
     const request = body([encode('"ééé"'), encode(" ")], headers, cancel);
     expect(await readBoundedJson(request, { maxBytes: 7 })).toEqual({ ok: false, reason: "payload_too_large" });
@@ -47,12 +47,12 @@ describe("readBoundedJson", () => {
     const reader = request.body.getReader();
     expect(await readBoundedJson(request, { maxBytes: 10 })).toEqual({ ok: false, reason: "invalid_json" });
     reader.releaseLock();
-    const failed = new ReadableStream<Uint8Array>({ pull(controller) { controller.error(new Error("secret")); } });
+    const failed = new ReadableStream<Uint8Array<ArrayBuffer>>({ pull(controller) { controller.error(new Error("secret")); } });
     expect(await readBoundedJson({ headers, body: failed }, { maxBytes: 10 })).toEqual({ ok: false, reason: "invalid_json" });
     expect(failed.locked).toBe(false);
   });
   it("does not wait for cancellation to settle", async () => {
-    const request = { headers: new Headers(), body: new ReadableStream<Uint8Array>({
+    const request = { headers: new Headers(), body: new ReadableStream<Uint8Array<ArrayBuffer>>({
       start(controller) { controller.enqueue(encode("oversize")); },
       cancel() { return new Promise<void>(() => {}); },
     }) };
