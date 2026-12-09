@@ -22,6 +22,11 @@ on:
         type: string
         required: false
         default: wrangler.jsonc
+      wrangler_environment:
+        description: Explicit named Wrangler environment (env block) used for the local migration check
+        type: string
+        required: false
+        default: ''
       wrangler_version:
         description: Exact, reviewed Wrangler version used only for local migration checks
         type: string
@@ -77,10 +82,16 @@ jobs:
           DATABASE_BINDING: ${{ inputs.database_binding }}
           WRANGLER_CONFIG: ${{ inputs.wrangler_config }}
           WRANGLER_VERSION: ${{ inputs.wrangler_version }}
+          WRANGLER_ENVIRONMENT: ${{ inputs.wrangler_environment }}
         run: |
           set -euo pipefail
           [[ "$DATABASE_BINDING" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || exit 1
           [[ "$WRANGLER_CONFIG" =~ ^[A-Za-z0-9._-]+\.jsonc?$ ]] || exit 1
           [[ "$WRANGLER_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          ENV_ARGS=()
+          if [[ -n "${WRANGLER_ENVIRONMENT:-}" ]]; then
+            [[ "$WRANGLER_ENVIRONMENT" =~ ^[A-Za-z_][A-Za-z0-9_.-]*$ ]] || exit 1
+            ENV_ARGS=(--env "$WRANGLER_ENVIRONMENT")
+          fi
           test -f "$APP_DIRECTORY/$WRANGLER_CONFIG"
-          pnpm dlx "wrangler@$WRANGLER_VERSION" d1 migrations apply "$DATABASE_BINDING" --local --config "$APP_DIRECTORY/$WRANGLER_CONFIG" --persist-to "$RUNNER_TEMP/cloudflare-quality-d1"
+          pnpm dlx "wrangler@$WRANGLER_VERSION" d1 migrations apply "$DATABASE_BINDING" --local "${ENV_ARGS[@]}" --config "$APP_DIRECTORY/$WRANGLER_CONFIG" --persist-to "$RUNNER_TEMP/cloudflare-quality-d1"
