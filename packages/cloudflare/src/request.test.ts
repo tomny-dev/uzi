@@ -35,9 +35,10 @@ describe("readBoundedJson", () => {
     expect(cancel).toHaveBeenCalled();
     expect(request.body.locked).toBe(false);
   });
-  it.each([[], [encode("{")], [new Uint8Array([34, 0xff, 34])]])("rejects malformed, empty or invalid UTF-8", async (...args) => {
-    const chunks = args.filter((value): value is Uint8Array => value instanceof Uint8Array);
-    expect(await readBoundedJson(body(chunks), { maxBytes: 32 })).toEqual({ ok: false, reason: "invalid_json" });
+  it("rejects malformed, empty or invalid UTF-8", async () => {
+    for (const chunks of [[], [encode("{")], [new Uint8Array([34, 0xff, 34])]]) {
+      expect(await readBoundedJson(body(chunks), { maxBytes: 32 })).toEqual({ ok: false, reason: "invalid_json" });
+    }
   });
   it("rejects absent, locked and failed streams", async () => {
     const headers = new Headers();

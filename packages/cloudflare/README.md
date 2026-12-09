@@ -25,6 +25,23 @@ export default {
 };
 ```
 
+## Request utilities
+
+```ts
+import { apiError, isSameOrigin, readBoundedJson } from "@tomny-dev/uzi/cloudflare";
+
+if (!isSameOrigin(request)) return apiError(403, "cross_origin", "Forbidden");
+const body = await readBoundedJson(request, { maxBytes: 4096 });
+if (!body.ok) {
+  return body.reason === "payload_too_large"
+    ? apiError(413, body.reason, "Request body is too large")
+    : apiError(400, body.reason, "Invalid JSON");
+}
+// body.value is unknown; validate it against the application schema.
+```
+
+The parser counts stream bytes, uses strict UTF-8, and returns typed failure reasons without fixing the application's HTTP error contract. It consumes the body once. Choose a positive integer limit per route; callers own media-type validation, schema validation, timeouts and authentication. Origin validation compares the exact serialized Origin header with the request URL and rejects conflicting browser fetch metadata. Missing Origin is rejected by default; use `{ allowMissingOrigin: true }` only for routes whose authenticated direct-client policy permits it. Neither helper authorizes a request.
+
 ## Boundaries
 
 - Each app owns D1 database provisioning, schema/migrations, its Worker entrypoint and bindings.
