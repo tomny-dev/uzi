@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.21.0](https://github.com/tomny-dev/uzi/compare/uzi-v0.20.2...uzi-v0.21.0) (2026-12-09)
+
+
+### Features
+
+* **cloudflare:** prepare standalone starter and packed runtime validation ([#119](https://github.com/tomny-dev/uzi/issues/119)) ([#142](https://github.com/tomny-dev/uzi/issues/142)) ([e36e434](https://github.com/tomny-dev/uzi/commit/e36e434e7e8fb561f75cc6820c94533a3a665a52))
+* **platform:** consolidate Cloudflare and AI exports into Uzi ([#153](https://github.com/tomny-dev/uzi/issues/153)) ([62a7091](https://github.com/tomny-dev/uzi/commit/62a7091d34b4250178304bd867a34f7a8ecc89eb))
+
 ## [0.20.2](https://github.com/tomny-dev/uzi/compare/uzi-v0.20.1...uzi-v0.20.2) (2026-11-28)
 
 
