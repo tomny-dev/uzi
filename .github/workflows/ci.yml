@@ -75,9 +75,6 @@ jobs:
       - name: Build Cloudflare integration
         run: pnpm --filter @tomny-dev/cloudflare build
 
-      - name: Verify packed Cloudflare package in isolated consumer
-        run: node scripts/test-cloudflare-package.mjs
-
       - name: Typecheck Cloudflare example
         run: pnpm --filter @tomny-dev/cloudflare-example typecheck
 
@@ -87,7 +84,8 @@ jobs:
       - name: Test Cloudflare example Worker routes
         run: pnpm --filter @tomny-dev/cloudflare-example test
 
-      - name: Verify Cloudflare example migrations with disposable local D1
+      - name: Prepare packed Cloudflare example in isolated consumer
+        id: packed-worker
         env:
           DEMO_WORKER_NAME: uzi-demo-ci
           DEMO_D1_DATABASE_NAME: uzi-demo-ci
@@ -95,24 +93,39 @@ jobs:
         run: |
           set -euo pipefail
           node scripts/prepare-cloudflare-demo.mjs
-          pnpm dlx wrangler@4.163.0 d1 migrations apply DB --local --config examples/cloudflare-app/wrangler.jsonc --persist-to "$RUNNER_TEMP/uzi-example-d1"
+          node scripts/test-cloudflare-package.mjs --stage-worker
 
-      - name: Smoke-test Cloudflare example in local Worker runtime
+      - name: Verify local D1 migrations and packed example in Worker runtime
         env:
+          PACKED_WORKER: ${{ steps.packed-worker.outputs.directory }}
           WRANGLER_SEND_METRICS: "false"
         run: |
           set -euo pipefail
-          log="$RUNNER_TEMP/uzi-example-worker.log"
-          setsid pnpm dlx wrangler@4.163.0 dev --local --ip 127.0.0.1 --port 8787 --config examples/cloudflare-app/wrangler.jsonc --persist-to "$RUNNER_TEMP/uzi-example-d1" >"$log" 2>&1 &
+          case "$PACKED_WORKER" in
+            "$RUNNER_TEMP"/uzi-cloudflare-package-*) ;;
+            *) echo "Unexpected packed consumer directory" >&2; exit 1 ;;
+          esac
+          log="$PACKED_WORKER/worker.log"
+          cleanup() {
+            if [[ -n "${worker_pid:-}" ]]; then
+              kill -- -"$worker_pid" 2>/dev/null || true
+              wait "$worker_pid" 2>/dev/null || true
+            fi
+            if [[ -f "$log" ]]; then cat "$log"; fi
+            rm -rf -- "$PACKED_WORKER"
+          }
+          trap cleanup EXIT
+          cd "$PACKED_WORKER"
+          pnpm dlx wrangler@4.163.0 d1 migrations apply DB --local --config wrangler.jsonc --persist-to "$PACKED_WORKER/d1"
+          setsid pnpm dlx wrangler@4.163.0 dev --local --ip 127.0.0.1 --port 8787 --config wrangler.jsonc --persist-to "$PACKED_WORKER/d1" >"$log" 2>&1 &
           worker_pid=$!
-          trap 'kill -- -"$worker_pid" 2>/dev/null || true; wait "$worker_pid" 2>/dev/null || true; cat "$log"' EXIT
           for attempt in {1..60}; do
             if ! kill -0 "$worker_pid" 2>/dev/null; then
               echo "Local Worker exited before becoming ready" >&2
               exit 1
             fi
             if curl --fail --silent --max-time 2 --noproxy '*' http://127.0.0.1:8787/api/health >/dev/null; then
-              node scripts/smoke-cloudflare-demo.mjs --local
+              node "$GITHUB_WORKSPACE/scripts/smoke-cloudflare-demo.mjs" --local
               exit 0
             fi
             sleep 2
@@ -120,10 +133,21 @@ jobs:
           echo "Local Worker did not become ready" >&2
           exit 1
 
+      - name: Validate standalone Cloudflare starter export
+        run: node --test scripts/check-cloudflare-starter.mjs
+
+      - name: Validate standalone source with candidate packages and frozen consumer lockfile
+        env:
+          WRANGLER_SEND_METRICS: "false"
+        run: node scripts/verify-cloudflare-starter-consumer.mjs
+
       - name: Check Cloudflare demo scripts
         run: |
           node --check scripts/prepare-cloudflare-demo.mjs
           node --check scripts/smoke-cloudflare-demo.mjs
+
+      - name: Validate independent packed UI-only browser and SSR consumer
+        run: node scripts/verify-ui-only-consumer.mjs
 
       - name: Build Storybook
         run: pnpm build-storybook
