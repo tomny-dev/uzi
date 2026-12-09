@@ -4,14 +4,14 @@ const args = process.argv.slice(2);
 const local = args.length === 1 && args[0] === "--local";
 if (args.length !== 0 && !local) throw new Error("Usage: smoke-cloudflare-demo.mjs [--local]");
 
-const address = process.env.DEMO_URL ?? "";
-const workerName = process.env.DEMO_WORKER_NAME ?? "";
+const address = process.env.CLOUDFLARE_SMOKE_URL ?? "";
+const workerName = process.env.CLOUDFLARE_WORKER_NAME ?? "";
 const url = new URL(local ? "http://127.0.0.1:8787/" : address);
 if (!local && (url.protocol !== "https:" || url.username || url.password || url.port ||
     !/^[a-z0-9.-]+$/.test(url.hostname) || !url.hostname.endsWith(".workers.dev") ||
     !url.hostname.startsWith(workerName + ".") ||
     url.pathname !== "/" || url.search || url.hash)) {
-  throw new Error("DEMO_URL must be the HTTPS workers.dev root of the configured demo Worker");
+  throw new Error("CLOUDFLARE_SMOKE_URL must be the HTTPS workers.dev root of the configured demo Worker");
 }
 
 async function request(path, expectedStatus = 200) {
