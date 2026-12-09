@@ -118,3 +118,11 @@ Configure protected GitHub environments with required reviewers, restricted depl
 
 Before using the deployment workflow, provision and bind **the correct database for each environment**. The workflow targets the configured D1 binding in the explicitly selected config file and verifies the expected database ID and Worker name against protected environment variables. It does not automatically select distinct Wrangler environments; give staging and production separate top-level configs and resource IDs.
 
+
+
+## Shared application conventions
+
+- Use the released `@tomny-dev/uzi/cloudflare` ESM entry point for application JSON errors: `apiError(status, code, message, headers?)` returns `{ error: { code, message } }` and sets `Cache-Control: no-store`. Keep stable application-owned machine codes and safe user-facing messages. Protocol-specific APIs (for example OpenAI-compatible inference) retain their required response schemas; do not wrap them with this helper.
+- Use GET `/api/health` for basic readiness of the Worker; keep dependency-specific checks and authenticated functional smoke tests separate. Never expose secrets, internal identities or private data in health responses.
+- Keep one quality owner per application. Prefer an existing repository quality gate where it already covers the app; use a pinned reusable quality workflow when it replaces real duplication. Do not duplicate provider or monorepo test suites.
+- Each deployment owns a dedicated Worker, D1 binding, protected environment and explicit reviewed Wrangler configuration. Never weaken identity checks, migration ordering, branch protections or authenticated access to make shared automation fit.
