@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.0](https://github.com/tomny-dev/uzi/compare/uzi-v0.21.0...uzi-v0.22.0) (2026-12-09)
+
+
+### Features
+
+* **platform:** standardize request and LiteLLM provider helpers ([#159](https://github.com/tomny-dev/uzi/issues/159)) ([59b524a](https://github.com/tomny-dev/uzi/commit/59b524af3590497e5d0b44a302cda84a149bef5c))
+
 ## [0.21.0](https://github.com/tomny-dev/uzi/compare/uzi-v0.20.2...uzi-v0.21.0) (2026-12-09)
 
 
