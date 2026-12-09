@@ -36,6 +36,9 @@ jobs:
         env:
           RELEASE_VERSION: ${{ inputs.version }}
         run: node scripts/check-cloudflare-release.mjs
+      - name: Check npm trusted publishing support
+        run: |
+          node -e 'const v = require("node:child_process").execFileSync("npm", ["--version"], {encoding:"utf8"}).trim().split(".").map(Number); if (v[0] < 11 || (v[0] === 11 && (v[1] < 5 || (v[1] === 5 && v[2] < 1)))) throw Error("npm 11.5.1+ required")'
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
       - name: Verify Cloudflare package and standalone consumer
