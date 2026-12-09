@@ -105,6 +105,15 @@ jobs:
           pnpm --dir "$APP_DIRECTORY" run typecheck
           pnpm --dir "$APP_DIRECTORY" run test
           pnpm --dir "$APP_DIRECTORY" run build
+      - name: Validate optional application smoke script before deployment
+        if: inputs.smoke_script != ''
+        env:
+          SMOKE_SCRIPT: ${{ inputs.smoke_script }}
+        run: |
+          set -euo pipefail
+          [[ "$SMOKE_SCRIPT" =~ ^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*\.(mjs|js)$ ]] || exit 1
+          test -f "$SMOKE_SCRIPT"
+          node --check "$SMOKE_SCRIPT"
       - name: Apply migrations to fresh local D1 first
         env:
           APP_DIRECTORY: ${{ inputs.app_directory }}
