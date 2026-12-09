@@ -208,8 +208,8 @@ jobs:
           if (process.env.DEPLOY_ENVIRONMENT === 'uzi-demo') {
             const demoName = /^uzi-demo-[a-z0-9]+(?:-[a-z0-9]+)*$/;
             if (!demoName.test(worker) || !demoName.test(config.d1_databases?.find(db => db.binding === binding)?.database_name || '') ||
-                !url.hostname.endsWith('.workers.dev') || url.port || url.pathname !== '/' || url.search) {
-              throw Error('Uzi demo must use isolated uzi-demo-* resources and a workers.dev root URL');
+                !url.hostname.endsWith('.workers.dev') || url.port || !['/', '/api/health'].includes(url.pathname) || url.search) {
+              throw Error('Uzi demo must use isolated uzi-demo-* resources and a workers.dev health URL');
             }
           }
           if (config.name !== worker) throw Error("Worker name does not match protected environment");
@@ -236,46 +236,10 @@ jobs:
           SMOKE_URL: ${{ vars.CLOUDFLARE_SMOKE_URL }}
         run: |
           set -euo pipefail
-          # A newly deployed workers.dev route may briefly return 404.
-          # Use a single bounded deadline, require 2xx, and never follow redirects.
-          node --input-type=module <<'READINESS'
-          import { performance } from "node:perf_hooks";
-          import { setTimeout as sleep } from "node:timers/promises";
-          const deadline = performance.now() + 60_000;
-          const url = new URL(process.env.SMOKE_URL);
-          if (url.protocol !== "https:" || url.username || url.password) throw Error("Invalid readiness URL");
-          let last = "no response";
-          let attempt = 0;
-          while (performance.now() < deadline) {
-            const remaining = Math.floor(deadline - performance.now());
-            if (remaining <= 0) break;
-            attempt++;
-            let response;
-            try {
-              response = await fetch(url, {
-                redirect: "manual",
-                signal: AbortSignal.timeout(Math.min(5_000, remaining)),
-                headers: { "cache-control": "no-cache" },
-              });
-              last = "HTTP " + response.status;
-              if (response.body) void response.body.cancel().catch(() => {});
-            } catch (error) {
-              last = "request failed: " + error.name;
-            }
-            if (response?.ok) {
-              console.log("Cloudflare readiness passed on attempt " + attempt + ": " + last);
-              process.exit(0);
-            }
-            console.log("Readiness attempt " + attempt + ": " + last);
-            if (response && ![404, 408, 425, 429].includes(response.status) &&
-                !(response.status >= 500 && response.status <= 599)) {
-              throw Error("Non-retryable readiness response: " + last);
-            }
-            const delay = Math.min(3_000, deadline - performance.now());
-            if (delay > 0) await sleep(delay);
-          }
-          throw Error("Cloudflare readiness deadline exceeded: " + last);
-          READINESS
+          status=$(curl --fail --silent --show-error --retry 5 --retry-delay 3 \
+            --max-time 5 --retry-max-time 30 --proto '=https' \
+            --output /dev/null --write-out '%{http_code}' "$SMOKE_URL")
+          [[ "$status" == 2[0-9][0-9] ]] || { echo "::error::Unexpected health HTTP $status"; exit 1; }
           echo "Cloudflare deployment health check passed" >> "$GITHUB_STEP_SUMMARY"
       - name: Run application-specific live smoke tests
         if: inputs.smoke_script != ''
