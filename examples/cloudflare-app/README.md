@@ -123,7 +123,97 @@ Configure protected GitHub environments with required reviewers, restricted depl
 
 Before using the deployment workflow, provision and bind **the correct database for each environment**. The workflow targets the configured D1 binding in the explicitly selected config file and verifies the expected database ID and Worker name against protected environment variables. Without `wrangler_environment`, give staging and production separate top-level configs and resource IDs. With it, the workflow selects the named env block for **local migration, identity validation, remote migration and deploy**, and rejects a missing env block, an identity that exists only in the top-level config, or placeholder values before remote writes.
 
+### One quality gate for a downstream app
 
+If the app already has a Quality job, reuse it instead of running another full
+test suite inside the deployment workflow. The deployment caller must depend
+on the successful Quality job **in the same workflow run and on the same
+commit**. Do not use a previous run's status, `always()`, or
+`continue-on-error` to bypass this dependency.
+
+This complete example uses the reusable quality job as that single owner.
+A repository with its own equivalent Quality job can replace just the
+`quality` job below. Replace both SHA placeholders with reviewed immutable
+workflow revisions; use the app's actual package-manager and Wrangler pins.
+The example assumes an explicitly declared `env.staging` Wrangler block
+with its own Worker name and DB binding. Configure the matching protected
+GitHub environment before enabling this caller.
+
+```yaml
+name: Quality and staging delivery
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  quality:
+    uses: tomny-dev/uzi/.github/workflows/cloudflare-quality.yml@<PINNED_UZI_SHA>
+    with:
+      app_directory: .
+      pnpm_version: '10.0.0'
+      wrangler_version: '4.163.0'
+      database_binding: DB
+      wrangler_environment: staging
+      verify_d1_migrations: true
+  deploy:
+    needs: quality
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    uses: tomny-dev/uzi/.github/workflows/cloudflare-deploy.yml@<PINNED_UZI_SHA>
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    with:
+      app_directory: .
+      pnpm_version: '10.0.0'
+      wrangler_version: '4.163.0'
+      database_binding: DB
+      environment_name: staging
+      wrangler_environment: staging
+      deploy_ref: refs/heads/main
+      quality_validated_by_caller: true
+```
+
+PRs run quality and local migration checks without deployment secrets. Main
+delivery waits for Quality, and the called deploy workflow still verifies a
+fresh local migration, rebuilds, verifies the selected resource identities,
+and performs mandatory HTTPS health validation. Repeating the local migration
+on delivery is deliberate; it does not repeat the full quality suite.
+
+### Update or roll back a consumer
+
+Treat the npm package and reusable workflow as two independently reviewed pins.
+
+1. **Package:** select an exact published version, review its changelog, public
+   entry points and peer requirements, then run
+   `pnpm add --save-exact @tomny-dev/uzi@<version>` in the app directory. Commit
+   the dependency and updated consumer lockfile together. Run a frozen install,
+   the app's typecheck/tests/build and isolated local Worker/D1 checks. For an
+   AI consumer, verify the compatible optional AI SDK peer separately.
+2. **Workflow:** compare the currently pinned and proposed immutable SHAs,
+   including `workflow_call` inputs/secrets and migration/resource guards.
+   Review the caller's Quality dependency, ref filter and explicit Wrangler
+   environment. Keep the package pin unchanged for a workflow-only update.
+   The older `CLOUDFLARE_HEALTH_TOKEN` input was removed in
+   [#157](https://github.com/tomny-dev/uzi/pull/157); remove its mapping when
+   moving to a workflow revision without that input. Do not change the
+   perimeter or credentials automatically. If an approved credential-free
+   health route is unavailable, keep delivery disabled.
+3. **Validate:** record the exact npm version, workflow SHA, consumer commit,
+   frozen-lockfile test results and applicable isolated deployment/smoke
+   evidence. Confirm the environment restrictions, dedicated Worker and
+   database identities and approved health endpoint before any authorized
+   remote delivery. Local tests alone do not establish remote acceptance.
+4. **Recover:** before deployment, revert an incompatible update to the last
+   verified package/lockfile or workflow SHA independently and repeat Quality.
+   After deployment, use the application's authorized Worker rollback or
+   redeployment procedure and rerun smoke checks. A reverted Worker or
+   dependency pin **does not undo a remote D1 migration**. Verify schema
+   compatibility with the old code and use an approved database recovery plan
+   if needed. Never apply an automatic down migration or reuse a production
+   database for validation.
 
 ## Shared application conventions
 
