@@ -1,0 +1,7 @@
+# Authentication UI and integration
+
+Prefer the existing `AuthPage`, `AuthCard`, `AuthForm` and `AuthField` instead of introducing another sign-in template. `AuthPage.providers` invokes application-owned OAuth callbacks; `notice` displays application-owned verification status. `AuthEmailActionPage` supports verification resend and password recovery request UI with a neutral confirmation only after the callback completes successfully.
+
+Applications own provider configuration, API requests, session state, secure redirects, reset completion, credentials and authorization. Do not expose raw authentication exceptions to users. Recovery and verification endpoints must return indistinguishable responses for eligible and nonexistent accounts; neutral UI alone is not enumeration protection.
+
+Use an established authentication library, not a Uzi-owned password engine. The optional server adapter remains pending a compatibility spike: verify a pinned candidate with actual native Worker/D1 and Next.js/OpenNext runtime, migrations, secure cookie/session expiry and revocation, OAuth state/PKCE, strict trusted origins, verified email and account linking, rate limiting, and isolated test credentials. Keep all schemas and migrations app-owned; never use a common user database by default. Public signup does not grant application permissions. Do not introduce an auth subpath or mandatory peer dependency until that boundary is validated. No remote services are required for UI tests.

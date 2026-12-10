@@ -133,3 +133,26 @@ describe("AuthPage", () => {
   });
 
 });
+
+
+describe("provider authentication actions", () => {
+  it("calls the application provider without submitting credentials", async () => {
+    const onSignIn = vi.fn();
+    const onSelect = vi.fn().mockResolvedValue(undefined);
+    render(<AuthPage onSignIn={onSignIn} providers={[{ id: "google", label: "Continue with Google", onSelect }]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
+    await waitFor(() => expect(onSelect).toHaveBeenCalledTimes(1));
+    expect(onSignIn).not.toHaveBeenCalled();
+  });
+  it("blocks concurrent actions and sanitizes provider failures", async () => {
+    let reject!: (reason: unknown) => void;
+    const onSelect = vi.fn(() => new Promise((_, fail) => { reject = fail; }));
+    const onSignIn = vi.fn();
+    render(<AuthPage onSignIn={onSignIn} providers={[{ id: "google", label: "Continue with Google", onSelect }]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
+    expect((screen.getByRole("button", { name: "Sign in" }) as HTMLButtonElement).disabled).toBe(true);
+    reject(new Error("private provider detail"));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Unable to continue with this provider. Try again."));
+    expect(screen.queryByText("private provider detail")).toBeNull();
+  });
+});

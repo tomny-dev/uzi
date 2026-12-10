@@ -10,6 +10,7 @@ export interface AuthModeSwitchProps {
   signInLabel?: string;
   signUpLabel?: string;
   className?: string;
+  disabled?: boolean;
 }
 
 /** An accessible pair of mode buttons; the host app owns navigation and form state. */
@@ -19,13 +20,14 @@ export function AuthModeSwitch({
   signInLabel = "Sign in",
   signUpLabel = "Create account",
   className,
+  disabled = false,
 }: AuthModeSwitchProps) {
   return (
     <div className={cx(styles.modeSwitch, className)} role="group" aria-label="Account action">
-      <button type="button" className={styles.modeButton} aria-pressed={mode === "signin"} onClick={() => onModeChange("signin")}>
+      <button type="button" disabled={disabled} className={styles.modeButton} aria-pressed={mode === "signin"} onClick={() => onModeChange("signin")}>
         {signInLabel}
       </button>
-      <button type="button" className={styles.modeButton} aria-pressed={mode === "signup"} onClick={() => onModeChange("signup")}>
+      <button type="button" disabled={disabled} className={styles.modeButton} aria-pressed={mode === "signup"} onClick={() => onModeChange("signup")}>
         {signUpLabel}
       </button>
     </div>

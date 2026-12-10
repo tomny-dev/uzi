@@ -31,7 +31,19 @@ export interface AuthIdentifierOptions {
   maxLength?: number;
 }
 
+export interface AuthProviderAction {
+  id: string;
+  label: string;
+  icon?: React.ReactNode;
+  /** Start the application-owned provider flow; never supply credentials here. */
+  onSelect: () => Promise<unknown> | unknown;
+}
+
 export interface AuthPageProps {
+  /** Optional app-owned OAuth actions for the current mode. */
+  providers?: AuthProviderAction[];
+  /** Safe, app-owned user-facing status (for example, check your inbox). */
+  notice?: string;
   /** Brand/logo above the form. */
   brand?: React.ReactNode;
   /** Title for each mode. */
@@ -81,6 +93,8 @@ export interface AuthPageProps {
  */
 export function AuthPage({
   brand,
+  providers = [],
+  notice,
   signInTitle = "Welcome back",
   signUpTitle = "Create your account",
   signInSubtitle,
@@ -115,6 +129,7 @@ export function AuthPage({
   const [acceptedTerms, setAcceptedTerms] = React.useState(false);
   const [showPassword, setShowPassword] = React.useState(false);
   const [pending, setPending] = React.useState(false);
+  const [pendingProvider, setPendingProvider] = React.useState<string | null>(null);
   const pendingRef = React.useRef(false);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [serverError, setServerError] = React.useState(initialError ?? "");
@@ -209,6 +224,28 @@ export function AuthPage({
     }
   };
 
+  const selectProvider = async (provider: AuthProviderAction) => {
+    if (pendingRef.current || disabled) return;
+    pendingRef.current = true;
+    setPending(true);
+    setPendingProvider(provider.id);
+    setServerError("");
+    setErrors({});
+    setPassword("");
+    setConfirmPassword("");
+    try {
+      await provider.onSelect();
+    } catch (error) {
+      // Do not render arbitrary OAuth errors (which may include sensitive details).
+      setServerError("Unable to continue with this provider. Try again.");
+      onError?.(error, mode);
+    } finally {
+      pendingRef.current = false;
+      setPending(false);
+      setPendingProvider(null);
+    }
+  };
+
   return (
     <AuthCard
       className={className}
@@ -218,12 +255,24 @@ export function AuthPage({
       subtitle={signup ? signUpSubtitle : signInSubtitle}
       footer={footer}
     >
-      {canSwitch && <AuthModeSwitch mode={mode} onModeChange={switchMode} />}
+      {canSwitch && <AuthModeSwitch mode={mode} onModeChange={switchMode} disabled={disabled || pending} />}
+      {notice && <p role="status" className={styles.notice}>{notice}</p>}
+      {providers.length > 0 && (
+        <div className={styles.providers} role="group" aria-label="Continue with a provider">
+          {providers.map((provider) => (
+            <Button key={provider.id} type="button" variant="outline" size="lg"
+              disabled={disabled || pending} onClick={() => void selectProvider(provider)}>
+              {provider.icon && <span aria-hidden="true">{provider.icon}</span>}
+              {pendingProvider === provider.id ? "Connecting..." : provider.label}
+            </Button>
+          ))}
+        </div>
+      )}
       <AuthForm onSubmit={submit} noValidate aria-busy={pending}>
         <AuthField htmlFor={emailId} label={signup ? "Email" : signInIdentifier?.label ?? "Email"} error={errors.email}>
           <Input
-            id={emailId} type={signup ? "email" : signInIdentifier?.type ?? "email"} placeholder={signup ? "you@example.com" : signInIdentifier?.placeholder ?? "you@example.com"} value={email}
-            autoComplete={signup ? "email" : signInIdentifier?.autoComplete ?? "email"} maxLength={signup ? 254 : signInIdentifier?.maxLength} required disabled={disabled || pending}
+            id={emailId} name={signup ? "email" : "username"} type={signup ? "email" : signInIdentifier?.type ?? "email"} placeholder={signup ? "you@example.com" : signInIdentifier?.placeholder ?? "you@example.com"} value={email}
+            autoComplete={signup ? "email" : signInIdentifier?.autoComplete ?? "username"} maxLength={signup ? 254 : signInIdentifier?.maxLength} required disabled={disabled || pending}
             aria-invalid={!!errors.email} aria-describedby={errors.email ? emailId + "-error" : undefined}
             onChange={(event) => { setEmail(event.target.value); setErrors((old) => ({ ...old, email: "" })); }}
           />
@@ -231,7 +280,7 @@ export function AuthPage({
         <AuthField htmlFor={passwordId} label="Password" error={errors.password}>
           <div className={styles.passwordRow}>
             <Input
-              id={passwordId} type={showPassword ? "text" : "password"}
+              id={passwordId} name="password" type={showPassword ? "text" : "password"}
               placeholder={signup ? "At least " + minPasswordLength + " characters" : "Enter your password"}
               value={password} required maxLength={passwordMaxLength} disabled={disabled || pending}
               autoComplete={signup ? "new-password" : "current-password"}
@@ -248,7 +297,7 @@ export function AuthPage({
         </AuthField>
         {signup && requirePasswordConfirmation && (
           <AuthField htmlFor={confirmId} label="Confirm password" error={errors.confirm}>
-            <Input id={confirmId} type="password" placeholder="Re-enter password" value={confirmPasswordValue}
+            <Input id={confirmId} name="confirmPassword" type="password" placeholder="Re-enter password" value={confirmPasswordValue}
               autoComplete="new-password" required disabled={disabled || pending}
               aria-invalid={!!errors.confirm} aria-describedby={errors.confirm ? confirmId + "-error" : undefined}
               onChange={(event) => { setConfirmPassword(event.target.value); setErrors((old) => ({ ...old, confirm: "" })); }} />
@@ -258,7 +307,7 @@ export function AuthPage({
           const fieldId = id + "-" + field.name;
           return (
             <AuthField key={field.name} htmlFor={fieldId} label={field.label} error={errors[field.name]}>
-              <Input id={fieldId} type={field.type ?? "text"} value={extraValues[field.name] ?? ""}
+              <Input id={fieldId} name={field.name} type={field.type ?? "text"} value={extraValues[field.name] ?? ""}
                 placeholder={field.placeholder} autoComplete={field.autoComplete} required={field.required}
                 minLength={field.minLength} maxLength={field.maxLength} disabled={disabled || pending}
                 aria-invalid={!!errors[field.name]} aria-describedby={errors[field.name] ? fieldId + "-error" : undefined}
