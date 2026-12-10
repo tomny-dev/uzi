@@ -156,7 +156,7 @@ export function AuthSessionsPanel({
                       type="button"
                       variant="outline"
                       size="sm"
-                      disabled={disabled || pendingOthers || rowPending}
+                      disabled={disabled || pendingOthers || pendingId !== null}
                       onClick={() => void revoke(session.id)}
                     >
                       {rowPending ? "Revoking..." : revokeLabel}

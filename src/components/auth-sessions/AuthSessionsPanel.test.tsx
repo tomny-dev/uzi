@@ -76,14 +76,23 @@ describe("AuthSessionsPanel", () => {
           resolveRevoke = resolve;
         }),
     );
-    render(<AuthSessionsPanel sessions={sessions} onRevoke={onRevoke} />);
+    const onRevokeOthers = vi.fn();
+    render(<AuthSessionsPanel sessions={sessions} onRevoke={onRevoke} onRevokeOthers={onRevokeOthers} />);
     const revokeButtons = screen.getAllByRole("button", { name: "Revoke" });
     fireEvent.click(revokeButtons[1]);
     expect(onRevoke).toHaveBeenCalledWith("s2");
     expect(screen.getByText("Revoking...")).toBeInTheDocument();
-    expect(revokeButtons[1]).toBeDisabled();
+    const others = screen.getByRole("button", { name: "Sign out other sessions" });
+    for (const button of [...revokeButtons, others]) expect(button).toBeDisabled();
+    fireEvent.click(revokeButtons[0]);
+    fireEvent.click(others);
+    expect(onRevoke).toHaveBeenCalledTimes(1);
+    expect(onRevokeOthers).not.toHaveBeenCalled();
     resolveRevoke?.();
-    await waitFor(() => expect(screen.queryByText("Revoking...")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.queryByText("Revoking...")).not.toBeInTheDocument();
+      for (const button of [...revokeButtons, others]) expect(button).toBeEnabled();
+    });
   });
 
   it("shows a generic failure and reports the error when revocation rejects", async () => {
@@ -97,19 +106,32 @@ describe("AuthSessionsPanel", () => {
     expect(onError).toHaveBeenCalledWith(expect.any(Error), "s1");
   });
 
-  it("offers sign-out of other sessions only when there is more than one", () => {
-    const onRevokeOthers = vi.fn(() => new Promise(() => {}));
+  it("offers sign-out of other sessions only when there is more than one", async () => {
+    let resolveOthers: (() => void) | undefined;
+    const onRevokeOthers = vi.fn(() => new Promise<void>((resolve) => { resolveOthers = resolve; }));
+    const onRevoke = vi.fn();
     const { rerender } = render(
       <AuthSessionsPanel sessions={[sessions[0]]} onRevoke={vi.fn()} onRevokeOthers={onRevokeOthers} />,
     );
     expect(screen.queryByRole("button", { name: "Sign out other sessions" })).not.toBeInTheDocument();
     rerender(
-      <AuthSessionsPanel sessions={sessions} onRevoke={vi.fn()} onRevokeOthers={onRevokeOthers} />,
+      <AuthSessionsPanel sessions={sessions} onRevoke={onRevoke} onRevokeOthers={onRevokeOthers} />,
     );
     const others = screen.getByRole("button", { name: "Sign out other sessions" });
     fireEvent.click(others);
     expect(onRevokeOthers).toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Signing out..." })).toBeDisabled();
+    const revokeButtons = screen.getAllByRole("button", { name: "Revoke" });
+    for (const button of revokeButtons) {
+      expect(button).toBeDisabled();
+      fireEvent.click(button);
+    }
+    expect(onRevoke).not.toHaveBeenCalled();
+    resolveOthers?.();
+    await waitFor(() => {
+      expect(others).toBeEnabled();
+      for (const button of revokeButtons) expect(button).toBeEnabled();
+    });
   });
 
   it("disables interactions when the app is not ready", () => {
