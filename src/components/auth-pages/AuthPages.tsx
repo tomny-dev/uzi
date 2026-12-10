@@ -59,9 +59,13 @@ interface PasswordFieldProps {
   invalid?: boolean;
   /** Password-manager hint; reset flows should pass "new-password". */
   autoComplete?: string;
+  /** Prevent interaction while the application's reset API is in flight. */
+  disabled?: boolean;
+  /** Maximum length enforced by the input, matching the app's server policy. */
+  maxLength?: number;
 }
 
-function PasswordField({ id, label, placeholder, value, onChange, error, errorId, describedBy, invalid, autoComplete }: PasswordFieldProps) {
+function PasswordField({ id, label, placeholder, value, onChange, error, errorId, describedBy, invalid, autoComplete, disabled, maxLength }: PasswordFieldProps) {
   const [show, setShow] = React.useState(false);
   const toggleRef = React.useRef<HTMLButtonElement>(null);
 
@@ -78,6 +82,8 @@ function PasswordField({ id, label, placeholder, value, onChange, error, errorId
           autoComplete={autoComplete ?? "current-password"}
           aria-describedby={describedBy}
           aria-invalid={invalid || undefined}
+          disabled={disabled}
+          maxLength={maxLength}
         />
         <button
           ref={toggleRef}
@@ -503,7 +509,7 @@ export function ForgotPasswordPage({
 
 // ── Reset Password Page (recovery completion) ──
 export interface ResetPasswordPageProps extends Omit<BaseAuthPageProps, "onSubmit"> {
-  /** Recovery token the application reads from its own URL and passes in. */
+  /** The recovery token the application reads from its own URL and passes in. */
   token?: string;
   /** Neutral message shown when the recovery link is missing or expired. */
   invalidTokenMessage?: string;
@@ -515,14 +521,20 @@ export interface ResetPasswordPageProps extends Omit<BaseAuthPageProps, "onSubmi
   buttonText?: string;
   /** Minimum new-password length; defaults to 8. */
   minPasswordLength?: number;
+  /** Maximum new-password length the application's server policy allows. */
+  passwordMaxLength?: number;
   /** App-supplied safe user-facing error (for example a rejected reset). */
   error?: string;
   /** Back to sign in link text */
   backLinkText?: string;
   /** Back to sign in link href */
   backLinkHref?: string;
-  /** Called with the token and new password on a valid submit. */
-  onSubmit?: (data: { token: string; password: string }) => void;
+  /** Prevent interaction until the application's reset API is ready. */
+  disabled?: boolean;
+  /** Called when the application-supplied submit rejects; the raw error stays app-side. */
+  onError?: (error: unknown) => void;
+  /** Called with the recovery token and new password on a valid submit; may return a promise. */
+  onSubmit?: (data: { token: string; password: string }) => unknown;
 }
 
 export function ResetPasswordPage({
@@ -539,33 +551,55 @@ export function ResetPasswordPage({
   confirmPasswordPlaceholder = "Confirm new password",
   buttonText = "Reset password",
   minPasswordLength = 8,
+  passwordMaxLength,
   error,
   backLinkText,
   backLinkHref,
+  disabled = false,
+  onError,
 }: ResetPasswordPageProps) {
   const id = React.useId();
   const [password, setPassword] = React.useState("");
   const [confirmPassword, setConfirmPassword] = React.useState("");
   const [errors, setErrors] = React.useState<Record<string, string>>({});
-  const [submitted, setSubmitted] = React.useState(false);
+  const [pending, setPending] = React.useState(false);
+  const [completed, setCompleted] = React.useState(false);
+  const [requestError, setRequestError] = React.useState("");
+  const busy = React.useRef(false);
 
   const validate = (): boolean => {
     const nextErrors: Record<string, string> = {};
     if (!password) nextErrors.password = "Password is required";
-    else if (password.length < minPasswordLength) nextErrors.password = `Password must be at least ${minPasswordLength} characters`;
+    else if (password.length < minPasswordLength) {
+      nextErrors.password = `Password must be at least ${minPasswordLength} characters`;
+    } else if (passwordMaxLength !== undefined && password.length > passwordMaxLength) {
+      nextErrors.password = `Password must be at most ${passwordMaxLength} characters`;
+    }
     if (password !== confirmPassword) nextErrors.confirmPassword = "Passwords do not match";
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!token) return;
-    setSubmitted(true);
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!token || busy.current || disabled || completed || pending) return;
     if (!validate()) return;
-    onSubmit?.({ token, password });
-    setPassword("");
-    setConfirmPassword("");
+    busy.current = true;
+    setPending(true);
+    setRequestError("");
+    try {
+      await onSubmit?.({ token, password });
+      setPassword("");
+      setConfirmPassword("");
+      setCompleted(true);
+    } catch (failure) {
+      // Never surface the raw failure; the app receives it through onError.
+      setRequestError("Unable to reset your password. Try again or request a new link.");
+      onError?.(failure);
+    } finally {
+      busy.current = false;
+      setPending(false);
+    }
   };
 
   const backLink = backLinkText ? (
@@ -573,6 +607,10 @@ export function ResetPasswordPage({
       {backLinkText}
     </a>
   ) : null;
+  const shownError = requestError || error;
+  const busyButton = loading || pending;
+  const passwordId = id + "-password";
+  const confirmId = id + "-confirm";
 
   return (
     <div className={cx(styles.authLayout, className)}>
@@ -587,43 +625,54 @@ export function ResetPasswordPage({
             <p className={styles.sentText}>{invalidTokenMessage}</p>
             {backLink}
           </div>
+        ) : completed ? (
+          <>
+            <p role="status" className={styles.sentText}>
+              Your password has been reset. You can sign in with your new password.
+            </p>
+            {backLink}
+          </>
         ) : (
           <form onSubmit={handleSubmit} className={styles.authForm} noValidate>
-            {error && (
+            {shownError && (
               <p role="alert" className={styles.error}>
-                {error}
+                {shownError}
               </p>
             )}
             <PasswordField
-              label={passwordPlaceholder}
-              id={id + "-password"}
+              label="New password"
+              id={passwordId}
               placeholder={passwordPlaceholder}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              error={submitted ? errors.password : undefined}
-              errorId={id + "-password-error"}
-              describedBy={submitted && errors.password ? id + "-password-error" : undefined}
-              invalid={Boolean(submitted && errors.password)}
+              onChange={(event) => setPassword(event.target.value)}
+              error={errors.password}
+              errorId={passwordId + "-error"}
+              describedBy={errors.password ? passwordId + "-error" : undefined}
+              invalid={Boolean(errors.password)}
               autoComplete="new-password"
+              disabled={disabled || pending}
+              maxLength={passwordMaxLength}
             />
             <PasswordField
-              label={confirmPasswordPlaceholder}
-              id={id + "-confirm"}
+              label="Confirm new password"
+              id={confirmId}
               placeholder={confirmPasswordPlaceholder}
               value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              error={submitted ? errors.confirmPassword : undefined}
-              errorId={id + "-confirm-error"}
-              describedBy={submitted && errors.confirmPassword ? id + "-confirm-error" : undefined}
-              invalid={Boolean(submitted && errors.confirmPassword)}
+              onChange={(event) => setConfirmPassword(event.target.value)}
+              error={errors.confirmPassword}
+              errorId={confirmId + "-error"}
+              describedBy={errors.confirmPassword ? confirmId + "-error" : undefined}
+              invalid={Boolean(errors.confirmPassword)}
               autoComplete="new-password"
+              disabled={disabled || pending}
+              maxLength={passwordMaxLength}
             />
             <button
               type="submit"
-              disabled={loading}
+              disabled={disabled || busyButton}
               className={styles.submitButton}
             >
-              {loading ? (
+              {busyButton ? (
                 <>
                   <span className={styles.spinner} />
                   Resetting...

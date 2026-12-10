@@ -40,3 +40,9 @@ export const LoadingError: Story = {
     />
   ),
 };
+
+export const Disabled: Story = {
+  render: () => (
+    <ResetPasswordPage token="recovery-token" disabled />
+  ),
+};

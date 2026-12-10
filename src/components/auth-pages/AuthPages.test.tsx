@@ -354,4 +354,64 @@ describe("ResetPasswordPage", () => {
     expect(resetButton()).toBeDisabled();
     expect(resetButton()).toHaveTextContent("Resetting...");
   });
+
+  it("honors the application password length policy", () => {
+    const onSubmit = vi.fn();
+    render(<ResetPasswordPage token="t" title="Reset password" minPasswordLength={12} passwordMaxLength={64} onSubmit={onSubmit} />);
+    const password = screen.getByLabelText("New password");
+    expect(password).toHaveAttribute("maxlength", "64");
+    fireEvent.change(password, { target: { value: "short" } });
+    fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value: "short" } });
+    fireEvent.click(screen.getByRole("button", { name: "Reset password" }));
+    expect(screen.getByText("Password must be at least 12 characters")).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("preserves exact password characters, blocks concurrent submits and shows success", async () => {
+    let resolve!: () => void;
+    const onSubmit = vi.fn(() => new Promise<void>((done) => { resolve = done; }));
+    render(<ResetPasswordPage token="t" title="Reset password" onSubmit={onSubmit} />);
+    const value = "  example-password  ";
+    const password = screen.getByLabelText("New password");
+    expect(password).toHaveAttribute("autocomplete", "new-password");
+    fireEvent.change(password, { target: { value } });
+    fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value } });
+    const form = password.closest("form")!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit).toHaveBeenCalledWith({ token: "t", password: value });
+    expect((screen.getByRole("button", { name: "Resetting..." }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("status")).toBeNull();
+    resolve();
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Your password has been reset"));
+    expect(screen.queryByLabelText("New password")).toBeNull();
+  });
+
+  it("sanitizes server failure and allows retry without claiming success", async () => {
+    const failure = new Error("private reset detail");
+    const onSubmit = vi.fn().mockRejectedValueOnce(failure).mockResolvedValueOnce(undefined);
+    const onError = vi.fn();
+    render(<ResetPasswordPage token="t" title="Reset password" onSubmit={onSubmit} onError={onError} />);
+    fireEvent.change(screen.getByLabelText("New password"), { target: { value: "example-password" } });
+    fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value: "example-password" } });
+    fireEvent.click(screen.getByRole("button", { name: "Reset password" }));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Unable to reset"));
+    expect(onError).toHaveBeenCalledWith(failure);
+    expect(screen.queryByText("private reset detail")).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Reset password" }));
+    await waitFor(() => expect(screen.getByRole("status")).toBeInTheDocument());
+    expect(onSubmit).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not submit when disabled by the application", () => {
+    const onSubmit = vi.fn();
+    render(<ResetPasswordPage token="t" title="Reset password" onSubmit={onSubmit} disabled />);
+    const password = screen.getByLabelText("New password");
+    expect(password).toBeDisabled();
+    fireEvent.submit(password.closest("form")!);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
 });
