@@ -16,12 +16,14 @@ pnpm test   # unit tests
 
 `uzi` is intended to be developed locally against real consumer apps before publishing. Use a `file:` dependency rather than `pnpm link` to avoid peer dependency resolution issues with `react` and `react-dom`.
 
-1. In this repo, install and start watch mode:
+1. In this repo, install and build the complete package:
 
 ```bash
-pnpm install
-pnpm dev
+pnpm install --frozen-lockfile
+pnpm build
 ```
+
+`pnpm build` produces the UI, `/server`, `/utils`, `/cloudflare`, `/ai`, and TypeScript declarations. `pnpm dev` is a UI-only Vite watch build: it clears the root `dist/` when it starts and does not regenerate the other entry points or declarations. Use Storybook or the UI watch build for component-only work, but stop the watcher before running a full build. Do not run both against the same output directory.
 
 2. In the consumer app, point the dependency at the local repo:
 
@@ -39,7 +41,11 @@ pnpm dev
 pnpm install
 ```
 
-4. To return to the published npm version, replace the `file:` path with a semver version and reinstall.
+4. After editing Uzi, stop any Uzi watch build, rerun `pnpm build` in Uzi, then reinstall the local dependency in the consumer and restart its development server. A `file:` installation is not a guarantee that generated files are refreshed automatically. If the build fails, fix it and complete a fresh full build before testing the consumer.
+
+5. To return to the published npm version, replace the `file:` path with an exact published version and reinstall, updating the consumer lockfile. Do not commit machine-specific `file:` paths to a release branch.
+
+For Worker/D1 changes, follow the [Cloudflare example's local development and test instructions](examples/cloudflare-app/README.md#local-development). Use isolated local D1 resources; a UI watch build or Vite server alone is not a complete Worker/D1 integration test.
 
 ### Next.js note
 
