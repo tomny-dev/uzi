@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.0](https://github.com/tomny-dev/uzi/compare/uzi-v0.22.0...uzi-v0.23.0) (2026-12-10)
+
+
+### Features
+
+* **auth:** add optional server-side auth integration and account session UI ([#171](https://github.com/tomny-dev/uzi/issues/171)) ([2b66ddb](https://github.com/tomny-dev/uzi/commit/2b66ddb8ad87ab5b33021c1333a8bee452e179d7))
+
 ## [0.22.0](https://github.com/tomny-dev/uzi/compare/uzi-v0.21.0...uzi-v0.22.0) (2026-12-09)
 
 
