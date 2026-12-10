@@ -210,7 +210,7 @@ export function SignInPage({
           <h1 className={styles.authTitle}>{title}</h1>
           {subtitle && <p className={styles.authSubtitle}>{subtitle}</p>}
         </div>
-        <form onSubmit={handleSubmit} className={styles.authForm}>
+        <form onSubmit={handleSubmit} className={styles.authForm} noValidate>
           <Field label={emailPlaceholder} id={id + "-email"} error={submitted ? errors.email : undefined}>
             <input
               id={id + "-email"}
@@ -330,7 +330,7 @@ export function SignUpPage({
           <h1 className={styles.authTitle}>{title}</h1>
           {subtitle && <p className={styles.authSubtitle}>{subtitle}</p>}
         </div>
-        <form onSubmit={handleSubmit} className={styles.authForm}>
+        <form onSubmit={handleSubmit} className={styles.authForm} noValidate>
           <Field label={emailPlaceholder} id={id + "-email"} error={submitted ? errors.email : undefined}>
             <input
               id={id + "-email"}
@@ -413,6 +413,10 @@ export function SignUpPage({
 
 // ── Forgot Password Page ──
 export interface ForgotPasswordPageProps extends BaseAuthPageProps {
+  /** Resolves after the app-owned recovery request completes. */
+  onSubmit?: (data: Record<string, string | boolean>) => unknown;
+  /** Receives request failures; user-facing errors remain generic. */
+  onError?: (error: unknown) => void;
   /** Email placeholder */
   emailPlaceholder?: string;
   /** Button text */
@@ -428,6 +432,7 @@ export function ForgotPasswordPage({
   subtitle = "Enter your email and we'll send a reset link",
   footer,
   onSubmit,
+  onError,
   loading = false,
   brand,
   className,
@@ -440,13 +445,34 @@ export function ForgotPasswordPage({
   const [email, setEmail] = React.useState("");
   const [error, setError] = React.useState("");
   const [sent, setSent] = React.useState(false);
+  const [pending, setPending] = React.useState(false);
+  const [requestError, setRequestError] = React.useState("");
+  const busy = React.useRef(false);
+  const disabled = loading || pending || !onSubmit;
+  const emailId = id + "-email";
+  const errorId = emailId + "-error";
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.trim()) { setError("Email is required"); return; }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setError("Enter a valid email"); return; }
-    onSubmit?.({ email });
-    setSent(true);
+    if (busy.current || loading || !onSubmit || sent) return;
+    const value = email.trim();
+    setRequestError("");
+    if (!value) { setError("Email is required"); return; }
+    if (value.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) { setError("Enter a valid email"); return; }
+    setError("");
+    busy.current = true;
+    setPending(true);
+    try {
+      await onSubmit({ email: value });
+      setEmail(value);
+      setSent(true);
+    } catch (failure) {
+      setRequestError("Unable to complete the request. Try again.");
+      onError?.(failure);
+    } finally {
+      busy.current = false;
+      setPending(false);
+    }
   };
 
   return (
@@ -458,7 +484,7 @@ export function ForgotPasswordPage({
           {subtitle && <p className={styles.authSubtitle}>{subtitle}</p>}
         </div>
         {sent ? (
-          <div className={styles.sentMessage}>
+          <div className={styles.sentMessage} role="status">
             <p className={styles.sentText}>
               If an account exists for <strong>{email}</strong>, you'll receive a reset link shortly.
             </p>
@@ -467,25 +493,32 @@ export function ForgotPasswordPage({
             </a>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className={styles.authForm}>
-            <Field label={emailPlaceholder} id={id + "-email"} error={error}>
+          <form onSubmit={handleSubmit} className={styles.authForm} noValidate aria-busy={loading || pending}>
+            <Field label={emailPlaceholder} id={emailId} error={error} errorId={errorId}>
               <input
-                id={id + "-email"}
+                id={emailId}
+                name="email"
                 type="email"
+                maxLength={254}
+                required
+                disabled={disabled}
+                aria-invalid={!!error}
+                aria-describedby={error ? errorId : undefined}
                 placeholder="you@example.com"
                 value={email}
-                onChange={(e) => { setEmail(e.target.value); setError(""); }}
+                onChange={(e) => { setEmail(e.target.value); setError(""); setRequestError(""); }}
                 className={styles.input}
                 autoComplete="email"
                 autoFocus
               />
             </Field>
+            {requestError && <p role="alert" className={styles.error}>{requestError}</p>}
             <button
               type="submit"
-              disabled={loading}
+              disabled={disabled}
               className={styles.submitButton}
             >
-              {loading ? (
+              {loading || pending ? (
                 <>
                   <span className={styles.spinner} />
                   Sending...

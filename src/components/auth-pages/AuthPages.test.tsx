@@ -97,8 +97,8 @@ describe("SignInPage", () => {
   it("shows validation error for invalid email", () => {
     render(<SignInPage title="Sign in" footer={signInFooter} />);
     fireEvent.change(getEmailInput(), { target: { value: "not-an-email" } });
-    const form = document.querySelector("form") as HTMLFormElement;
-    fireEvent.submit(form);
+    expect(getEmailInput().closest("form")).toHaveAttribute("novalidate");
+    fireEvent.click(getSubmitButton());
     expect(screen.getByText("Enter a valid email")).toBeTruthy();
     expect(screen.getByText("Password is required")).toBeTruthy();
   });
@@ -168,6 +168,16 @@ describe("SignUpPage", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Sign up" })).toBeTruthy();
   });
 
+  it("uses inline email validation on a native submit click", () => {
+    const onSubmit = vi.fn();
+    render(<SignUpPage title="Sign up" onSubmit={onSubmit} />);
+    fireEvent.change(getEmailInput(), { target: { value: "invalid" } });
+    expect(getEmailInput().closest("form")).toHaveAttribute("novalidate");
+    fireEvent.click(getSubmitButton());
+    expect(screen.getByText("Enter a valid email")).toBeTruthy();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
   it("shows password length validation error", () => {
     render(<SignUpPage title="Sign up" footer={signUpFooter} checkboxLabel="I agree" />);
     fireEvent.change(getEmailInput(), { target: { value: "user@test.com" } });
@@ -233,12 +243,13 @@ describe("ForgotPasswordPage", () => {
     expect(screen.getByText(/Enter your email/i)).toBeTruthy();
   });
 
-  it("calls onSubmit on valid email", () => {
+  it("calls onSubmit on valid email", async () => {
     const handleSubmit = vi.fn();
     render(<ForgotPasswordPage title="Reset password" footer={forgotFooter} onSubmit={handleSubmit} />);
     fireEvent.change(getEmailInput(), { target: { value: "user@test.com" } });
     fireEvent.click(getSubmitButton());
     expect(handleSubmit).toHaveBeenCalledWith({ email: "user@test.com" });
+    expect(await screen.findByRole("status")).toBeInTheDocument();
   });
 
   it("shows success state after submit", async () => {
@@ -253,17 +264,19 @@ describe("ForgotPasswordPage", () => {
   });
 
   it("shows error for empty email", () => {
-    render(<ForgotPasswordPage title="Reset password" footer={forgotFooter} />);
+    render(<ForgotPasswordPage title="Reset password" footer={forgotFooter} onSubmit={() => {}} />);
     fireEvent.click(getSubmitButton());
     expect(screen.getByText("Email is required")).toBeTruthy();
   });
 
   it("shows error for invalid email", async () => {
-    render(<ForgotPasswordPage title="Reset password" footer={forgotFooter} />);
+    render(<ForgotPasswordPage title="Reset password" footer={forgotFooter} onSubmit={() => {}} />);
     fireEvent.change(getEmailInput(), { target: { value: "invalid" } });
-    const form = document.querySelector("form") as HTMLFormElement;
-    fireEvent.submit(form);
-    expect(screen.getByText("Enter a valid email")).toBeTruthy();
+    expect(getEmailInput().closest("form")).toHaveAttribute("novalidate");
+    fireEvent.click(getSubmitButton());
+    const error = screen.getByText("Enter a valid email");
+    expect(getEmailInput()).toHaveAttribute("aria-invalid", "true");
+    expect(getEmailInput()).toHaveAttribute("aria-describedby", error.id);
   });
 
   it("shows loading state", () => {
@@ -273,11 +286,48 @@ describe("ForgotPasswordPage", () => {
     expect(screen.getByText("Sending...")).toBeTruthy();
   });
 
-  it("renders custom back link in success state", () => {
-    render(<ForgotPasswordPage title="Reset password" footer={forgotFooter} backLinkText="← Back to login" backLinkHref="/login" />);
+  it("renders custom back link in success state", async () => {
+    render(<ForgotPasswordPage title="Reset password" footer={forgotFooter} onSubmit={() => {}} backLinkText="← Back to login" backLinkHref="/login" />);
     fireEvent.change(getEmailInput(), { target: { value: "user@test.com" } });
     fireEvent.click(getSubmitButton());
-    expect(screen.getByRole("link", { name: "← Back to login" }).getAttribute("href")).toBe("/login");
+    expect((await screen.findByRole("link", { name: "← Back to login" })).getAttribute("href")).toBe("/login");
+  });
+
+  it("does not claim a recovery request succeeded without a handler", () => {
+    render(<ForgotPasswordPage title="Reset password" />);
+    expect(getSubmitButton()).toBeDisabled();
+    fireEvent.submit(getEmailInput().closest("form")!);
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("waits for the app request and rejects duplicate submits", async () => {
+    let finish!: () => void;
+    const onSubmit = vi.fn(() => new Promise<void>(resolve => { finish = resolve; }));
+    render(<ForgotPasswordPage title="Reset password" onSubmit={onSubmit} />);
+    fireEvent.change(getEmailInput(), { target: { value: "user@test.com" } });
+    const form = getEmailInput().closest("form")!;
+    fireEvent.click(getSubmitButton());
+    fireEvent.submit(form);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(getSubmitButton()).toBeDisabled();
+    expect(screen.queryByRole("status")).toBeNull();
+    finish();
+    expect(await screen.findByRole("status")).toHaveTextContent("If an account exists");
+  });
+
+  it("sanitizes request failures and permits retry", async () => {
+    const failure = new Error("internal service details");
+    const onSubmit = vi.fn().mockRejectedValueOnce(failure).mockResolvedValueOnce(undefined);
+    const onError = vi.fn();
+    render(<ForgotPasswordPage title="Reset password" onSubmit={onSubmit} onError={onError} />);
+    fireEvent.change(getEmailInput(), { target: { value: "user@test.com" } });
+    fireEvent.click(getSubmitButton());
+    expect(await screen.findByRole("alert")).toHaveTextContent("Unable to complete the request. Try again.");
+    expect(screen.queryByText(failure.message)).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(onError).toHaveBeenCalledWith(failure);
+    fireEvent.click(getSubmitButton());
+    expect(await screen.findByRole("status")).toHaveTextContent("If an account exists");
   });
 
   it("renders custom button text", () => {
