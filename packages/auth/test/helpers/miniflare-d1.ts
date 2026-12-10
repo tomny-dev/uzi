@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { Miniflare } from "miniflare";
+import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 
 /** The committed, app-owned fixture migration (generated from the pinned Better Auth). */
 export const MIGRATION_SQL_PATH = fileURLToPath(
@@ -35,14 +35,16 @@ export async function createNativeD1Fixture(
   script?: string,
   bindings?: Record<string, string>,
 ): Promise<FixtureMiniflare> {
-  const mf = new Miniflare({
-    modules: true,
-    ...(script
-      ? { scriptPath: script }
-      : { script: `export default { async fetch() { return new Response("ok"); } }` }),
-    ...(bindings ? { bindings } : {}),
-    d1Databases: ["DB"],
-  });
+  const mf = new Miniflare(
+    convertV4MiniflareOptions({
+      modules: true,
+      ...(script
+        ? { scriptPath: script }
+        : { script: `export default { async fetch() { return new Response("ok"); } }` }),
+      ...(bindings ? { bindings } : {}),
+      d1Databases: ["DB"],
+    }),
+  );
   await mf.ready;
   const db = await mf.getD1Database("DB");
   for (const statement of migrationStatements(await readMigrationSql())) {
