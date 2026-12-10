@@ -11,7 +11,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
-  render: () => <ResetPasswordPage token="recovery-token" />,
+  render: () => <ResetPasswordPage token="recovery-token" onSubmit={async () => { /* Simulated Storybook reset. */ }} />,
 };
 
 export const InvalidToken: Story = {
@@ -25,6 +25,7 @@ export const CustomText: Story = {
       title="Choose a new password"
       subtitle="Your new password must be at least 10 characters."
       minPasswordLength={10}
+      onSubmit={async () => { /* Simulated Storybook reset. */ }}
       backLinkText="Back to sign in"
       backLinkHref="/signin"
     />

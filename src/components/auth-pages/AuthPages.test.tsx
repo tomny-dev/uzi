@@ -299,6 +299,16 @@ describe("ResetPasswordPage", () => {
     expect(resetButton()).toBeInTheDocument();
   });
 
+  it("does not submit or claim success without an application handler", () => {
+    render(<ResetPasswordPage token="tok_123" title="Reset password" />);
+    expect(resetButton()).toBeDisabled();
+    expect(newPasswordInput()).toBeDisabled();
+    fireEvent.change(newPasswordInput(), { target: { value: "example-password" } });
+    fireEvent.change(confirmInput(), { target: { value: "example-password" } });
+    fireEvent.submit(newPasswordInput().closest("form")!);
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
   it("uses new-password autocomplete for password managers", () => {
     render(<ResetPasswordPage title="Reset password" token="tok_123" />);
     expect(newPasswordInput()).toHaveAttribute("autocomplete", "new-password");
@@ -346,6 +356,24 @@ describe("ResetPasswordPage", () => {
     const error = screen.getByText("Password is required");
     expect(newPasswordInput()).toHaveAttribute("aria-describedby", error.id);
     expect(newPasswordInput()).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("clears stale field errors and accessible descriptions when either field is edited", () => {
+    render(<ResetPasswordPage title="Reset password" token="tok_123" onSubmit={vi.fn()} />);
+    fireEvent.change(newPasswordInput(), { target: { value: "example-password" } });
+    fireEvent.change(confirmInput(), { target: { value: "different-password" } });
+    fireEvent.click(resetButton());
+    expect(confirmInput()).toHaveAttribute("aria-invalid", "true");
+    expect(confirmInput()).toHaveAttribute("aria-describedby", screen.getByText("Passwords do not match").id);
+    fireEvent.change(confirmInput(), { target: { value: "example-password" } });
+    expect(confirmInput()).not.toHaveAttribute("aria-invalid");
+    expect(confirmInput()).not.toHaveAttribute("aria-describedby");
+    fireEvent.change(newPasswordInput(), { target: { value: "short" } });
+    fireEvent.click(resetButton());
+    expect(newPasswordInput()).toHaveAttribute("aria-invalid", "true");
+    fireEvent.change(newPasswordInput(), { target: { value: "example-password" } });
+    expect(newPasswordInput()).not.toHaveAttribute("aria-invalid");
+    expect(newPasswordInput()).not.toHaveAttribute("aria-describedby");
   });
 
   it("shows the app-supplied error and pending state", () => {
@@ -400,9 +428,24 @@ describe("ResetPasswordPage", () => {
     expect(onError).toHaveBeenCalledWith(failure);
     expect(screen.queryByText("private reset detail")).toBeNull();
     expect(screen.queryByRole("status")).toBeNull();
+    fireEvent.change(newPasswordInput(), { target: { value: "updated-password" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.change(confirmInput(), { target: { value: "updated-password" } });
     fireEvent.click(screen.getByRole("button", { name: "Reset password" }));
     await waitFor(() => expect(screen.getByRole("status")).toBeInTheDocument());
     expect(onSubmit).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not submit while application loading is true, including direct form submissions", () => {
+    const onSubmit = vi.fn();
+    const { rerender } = render(<ResetPasswordPage token="t" title="Reset password" onSubmit={onSubmit} />);
+    fireEvent.change(newPasswordInput(), { target: { value: "example-password" } });
+    fireEvent.change(confirmInput(), { target: { value: "example-password" } });
+    rerender(<ResetPasswordPage token="t" title="Reset password" onSubmit={onSubmit} loading />);
+    expect(resetButton()).toBeDisabled();
+    fireEvent.submit(newPasswordInput().closest("form")!);
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("does not submit when disabled by the application", () => {

@@ -44,7 +44,7 @@ const session = await getSession(auth, request); // or auth.getSession(request)
 - database-stored sessions with no cookie cache, so revocation and expiry take effect immediately on every read
 - database-backed rate limiting, always enabled and always stored in the application's database
 - CSRF and origin checks that cannot be disabled through this module
-- OAuth state stored in the database, provider tokens encrypted at rest, account linking never merging different-email accounts implicitly
+- OAuth state stored in the database, provider tokens encrypted at rest, account linking disabled unless explicitly enabled by the application, never merging different-email accounts implicitly
 - verified-email and password-recovery flows wired to app-owned callbacks, with password resets revoking existing sessions
 
 ## Boundaries

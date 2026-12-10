@@ -533,7 +533,7 @@ export interface ResetPasswordPageProps extends Omit<BaseAuthPageProps, "onSubmi
   disabled?: boolean;
   /** Called when the application-supplied submit rejects; the raw error stays app-side. */
   onError?: (error: unknown) => void;
-  /** Called with the recovery token and new password on a valid submit; may return a promise. */
+  /** Called with the recovery token and new password on a valid submit; resolve only after server confirmation. Without a handler, submission is disabled. */
   onSubmit?: (data: { token: string; password: string }) => unknown;
 }
 
@@ -582,13 +582,13 @@ export function ResetPasswordPage({
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!token || busy.current || disabled || completed || pending) return;
+    if (!token || !onSubmit || loading || busy.current || disabled || completed || pending) return;
     if (!validate()) return;
     busy.current = true;
     setPending(true);
     setRequestError("");
     try {
-      await onSubmit?.({ token, password });
+      await onSubmit({ token, password });
       setPassword("");
       setConfirmPassword("");
       setCompleted(true);
@@ -609,6 +609,11 @@ export function ResetPasswordPage({
   ) : null;
   const shownError = requestError || error;
   const busyButton = loading || pending;
+  const formDisabled = disabled || busyButton || !onSubmit;
+  const clearLocalErrors = () => {
+    setErrors({});
+    setRequestError("");
+  };
   const passwordId = id + "-password";
   const confirmId = id + "-confirm";
 
@@ -644,13 +649,16 @@ export function ResetPasswordPage({
               id={passwordId}
               placeholder={passwordPlaceholder}
               value={password}
-              onChange={(event) => setPassword(event.target.value)}
+              onChange={(event) => {
+                setPassword(event.target.value);
+                clearLocalErrors();
+              }}
               error={errors.password}
               errorId={passwordId + "-error"}
               describedBy={errors.password ? passwordId + "-error" : undefined}
               invalid={Boolean(errors.password)}
               autoComplete="new-password"
-              disabled={disabled || pending}
+              disabled={formDisabled}
               maxLength={passwordMaxLength}
             />
             <PasswordField
@@ -658,18 +666,21 @@ export function ResetPasswordPage({
               id={confirmId}
               placeholder={confirmPasswordPlaceholder}
               value={confirmPassword}
-              onChange={(event) => setConfirmPassword(event.target.value)}
+              onChange={(event) => {
+                setConfirmPassword(event.target.value);
+                clearLocalErrors();
+              }}
               error={errors.confirmPassword}
               errorId={confirmId + "-error"}
               describedBy={errors.confirmPassword ? confirmId + "-error" : undefined}
               invalid={Boolean(errors.confirmPassword)}
               autoComplete="new-password"
-              disabled={disabled || pending}
+              disabled={formDisabled}
               maxLength={passwordMaxLength}
             />
             <button
               type="submit"
-              disabled={disabled || busyButton}
+              disabled={formDisabled}
               className={styles.submitButton}
             >
               {busyButton ? (

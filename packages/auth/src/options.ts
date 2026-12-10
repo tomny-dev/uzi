@@ -19,10 +19,10 @@ type BetterAuthEmailVerification = NonNullable<BetterAuthOptions["emailVerificat
 
 /**
  * Session settings the application may tune. Server-side session storage is
- * enforced (sessions are revocable on every read); the cookie cache defaults
- * off so revocation and expiry take effect immediately.
+ * enforced and the cookie cache is disabled so revocation and expiry take
+ * effect immediately.
  */
-export type UziSessionOptions = Omit<BetterAuthSessionOptions, "storeSessionInDatabase">;
+export type UziSessionOptions = Omit<BetterAuthSessionOptions, "storeSessionInDatabase" | "cookieCache">;
 
 /**
  * Rate-limit tuning. Limiting is always enabled and always stored in the
@@ -152,6 +152,7 @@ export function buildUziAuthOptions(config: UziAuthConfig): BetterAuthOptions {
     }
   }
 
+  assertNoForbiddenKeys(config.session, ["cookieCache"], "session");
   assertNoForbiddenKeys(config.rateLimit, ["storage", "enabled", "customStorage"], "rateLimit");
   assertNoForbiddenKeys(config.account, ["skipStateCookieCheck", "storeStateStrategy", "encryptOAuthTokens", "storeAccountCookie"], "account");
   assertNoForbiddenKeys(config.account?.accountLinking, ["allowDifferentEmails"], "account.accountLinking");
@@ -178,13 +179,13 @@ export function buildUziAuthOptions(config: UziAuthConfig): BetterAuthOptions {
     // Enforced: sessions live in the application database and are therefore
     // revocable and expiry-checked on every authoritative read.
     storeSessionInDatabase: true,
-    cookieCache: config.session?.cookieCache ?? { enabled: false },
+    cookieCache: { enabled: false },
   };
 
   const account: BetterAuthAccount = {
     ...(config.account ?? {}),
     accountLinking: {
-      enabled: true,
+      enabled: false,
       ...(config.account?.accountLinking ?? {}),
     },
     // Enforced OAuth state/PKCE and token-at-rest safety.

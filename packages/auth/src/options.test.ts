@@ -34,7 +34,7 @@ describe("buildUziAuthOptions enforcement", () => {
       skipStateCookieCheck: false,
       storeStateStrategy: "database",
       storeAccountCookie: false,
-      accountLinking: { enabled: true },
+      accountLinking: { enabled: false },
     });
   });
 
@@ -98,6 +98,7 @@ describe("buildUziAuthOptions enforcement", () => {
 
   it("refuses weakened security keys passed by JavaScript consumers", () => {
     const forbidden = [
+      { session: { cookieCache: { enabled: true } } },
       { rateLimit: { storage: "memory" } },
       { rateLimit: { enabled: false } },
       { rateLimit: { customStorage: {} } },
@@ -122,11 +123,11 @@ describe("buildUziAuthOptions enforcement", () => {
   it("lets applications opt into account linking and rate-limit tuning but not unsafe linking", () => {
     const options = buildUziAuthOptions(
       baseConfig({
-        account: { accountLinking: { enabled: false } },
+        account: { accountLinking: { enabled: true } },
         rateLimit: { window: 60, max: 10 },
       }),
     );
-    expect(options.account?.accountLinking).toEqual({ enabled: false });
+    expect(options.account?.accountLinking).toEqual({ enabled: true });
     expect(options.rateLimit).toMatchObject({ window: 60, max: 10, storage: "database", enabled: true });
   });
 
