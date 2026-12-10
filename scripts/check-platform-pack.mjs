@@ -24,6 +24,7 @@ export function checkPlatformPack(manifest, packed, tarball) {
     "dist/style.css",
     "dist/cloudflare/index.js", "dist/cloudflare/index.d.ts",
     "dist/ai/index.js", "dist/ai/index.d.ts",
+    "dist/auth/index.js", "dist/auth/index.d.ts",
   ]) {
     assert.ok(files.includes(required), `Missing packed file: ${required}`);
   }

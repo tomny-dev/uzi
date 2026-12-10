@@ -1,0 +1,40 @@
+{
+  "name": "@tomny-dev/auth",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Optional server-side authentication integration for Uzi, built on a pinned, verified Better Auth install",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "better-auth": "1.7.30",
+    "esbuild": "0.25.12",
+    "kysely": "^0.29.9",
+    "miniflare": "3.20250718.3",
+    "typescript": "^5.4.3",
+    "vitest": "^5.0.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tomny-dev/uzi.git",
+    "directory": "packages/auth"
+  }
+}

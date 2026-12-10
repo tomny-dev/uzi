@@ -163,8 +163,13 @@ export type {
   SignInPageProps,
   SignUpPageProps,
   ForgotPasswordPageProps,
+  ResetPasswordPageProps,
 } from "./components/auth-pages/AuthPages";
-export { SignInPage, SignUpPage, ForgotPasswordPage } from "./components/auth-pages/AuthPages";
+export { SignInPage, SignUpPage, ForgotPasswordPage, ResetPasswordPage } from "./components/auth-pages/AuthPages";
+
+// Account session UI (application owns session data and revocation calls)
+export type { AuthSessionSummary, AuthSessionsPanelProps } from "./components/auth-sessions/AuthSessionsPanel";
+export { AuthSessionsPanel } from "./components/auth-sessions/AuthSessionsPanel";
 
 // DataTable — sortable, paginated, selectable data table template
 export type {

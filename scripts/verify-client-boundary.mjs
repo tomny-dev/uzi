@@ -39,6 +39,9 @@ for (const [format, utils] of [["ESM", esmUtils], ["CommonJS", cjsUtils]]) {
 
 const cloudflare = await import("@tomny-dev/uzi/cloudflare");
 const ai = await import("@tomny-dev/uzi/ai");
+// The auth subpath ships no runtime dependency on Better Auth: it loads with
+// the injected factory design and needs nothing installed.
+const auth = await import("@tomny-dev/uzi/auth");
 for (const [name, value] of [
   ["requireD1", cloudflare.requireD1],
   ["apiError", cloudflare.apiError],
@@ -48,6 +51,12 @@ for (const [name, value] of [
   ["normalizeLiteLLMBaseUrl", ai.normalizeLiteLLMBaseUrl],
   ["createHarnessAgent", ai.createHarnessAgent],
   ["createEvidenceRegistry", ai.createEvidenceRegistry],
+  ["createAuth", auth.createAuth],
+  ["buildUziAuthOptions", auth.buildUziAuthOptions],
+  ["getSession", auth.getSession],
+  ["requireSession", auth.requireSession],
+  ["UziAuthConfigError", auth.UziAuthConfigError],
+  ["UziAuthRequiredError", auth.UziAuthRequiredError],
 ]) {
   if (typeof value !== "function") throw new Error("Missing platform export: " + name);
 }

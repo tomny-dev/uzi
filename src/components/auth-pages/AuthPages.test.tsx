@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import * as React from "react";
-import { SignInPage, SignUpPage, ForgotPasswordPage } from "./AuthPages";
+import { SignInPage, SignUpPage, ForgotPasswordPage, ResetPasswordPage } from "./AuthPages";
 
 vi.mock("./auth-pages.module.css", () => ({
   default: {
@@ -283,5 +283,75 @@ describe("ForgotPasswordPage", () => {
   it("renders custom button text", () => {
     render(<ForgotPasswordPage title="Reset password" footer={forgotFooter} buttonText="Reset now" />);
     expect(getSubmitButton()).toHaveTextContent("Reset now");
+  });
+});
+
+describe("ResetPasswordPage", () => {
+  const newPasswordInput = () => screen.getByLabelText("New password");
+  const confirmInput = () => screen.getByLabelText("Confirm new password");
+  const resetButton = () => screen.getByRole("button", { name: /Reset password|Resetting/ });
+
+  it("renders the completion form when a token is present", () => {
+    render(<ResetPasswordPage token="tok_123" title="Choose a new password" />);
+    expect(screen.getByRole("heading", { name: "Choose a new password" })).toBeInTheDocument();
+    expect(newPasswordInput()).toBeInTheDocument();
+    expect(confirmInput()).toBeInTheDocument();
+    expect(resetButton()).toBeInTheDocument();
+  });
+
+  it("uses new-password autocomplete for password managers", () => {
+    render(<ResetPasswordPage title="Reset password" token="tok_123" />);
+    expect(newPasswordInput()).toHaveAttribute("autocomplete", "new-password");
+    expect(confirmInput()).toHaveAttribute("autocomplete", "new-password");
+  });
+
+  it("shows a neutral invalid state without a form when the token is missing", () => {
+    render(<ResetPasswordPage title="Reset password" />);
+    expect(screen.getByText(/invalid or has expired/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Reset password/ })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("New password")).not.toBeInTheDocument();
+  });
+
+  it("honors a custom invalid-token message and back link", () => {
+    render(
+      <ResetPasswordPage title="Reset password"
+        invalidTokenMessage="Link expired."
+        backLinkText="Back to sign in"
+        backLinkHref="/signin"
+      />,
+    );
+    expect(screen.getByText("Link expired.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to sign in" })).toHaveAttribute("href", "/signin");
+  });
+
+  it("validates minimum length and confirmation before submitting", () => {
+    const onSubmit = vi.fn();
+    render(<ResetPasswordPage title="Reset password" token="tok_123" minPasswordLength={10} onSubmit={onSubmit} />);
+    fireEvent.change(newPasswordInput(), { target: { value: "short1" } });
+    fireEvent.change(confirmInput(), { target: { value: "short2" } });
+    fireEvent.click(resetButton());
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByText("Password must be at least 10 characters")).toBeInTheDocument();
+    expect(screen.getByText("Passwords do not match")).toBeInTheDocument();
+
+    fireEvent.change(newPasswordInput(), { target: { value: "longenough1" } });
+    fireEvent.change(confirmInput(), { target: { value: "longenough1" } });
+    fireEvent.click(resetButton());
+    expect(onSubmit).toHaveBeenCalledWith({ token: "tok_123", password: "longenough1" });
+  });
+
+  it("associates validation errors with their inputs", () => {
+    render(<ResetPasswordPage title="Reset password" token="tok_123" onSubmit={vi.fn()} />);
+    fireEvent.click(resetButton());
+    const error = screen.getByText("Password is required");
+    expect(newPasswordInput()).toHaveAttribute("aria-describedby", error.id);
+    expect(newPasswordInput()).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("shows the app-supplied error and pending state", () => {
+    render(<ResetPasswordPage title="Reset password" token="tok_123" loading error="Reset link rejected." onSubmit={vi.fn()} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Reset link rejected.");
+    expect(resetButton()).toBeDisabled();
+    expect(resetButton()).toHaveTextContent("Resetting...");
   });
 });
