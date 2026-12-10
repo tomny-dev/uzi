@@ -230,4 +230,34 @@ describe("OpenNext-built worker runs against disposable D1 (real workerd, real B
       dbAfter.close();
     }
   });
+
+  it("rejects cross-origin sign-in calls and processes the trusted origin", async () => {
+    // The pinned Better Auth install enforces the same exact trusted-origin
+    // rule inside the worker as on the Node route path: a state-changing
+    // request whose Origin is not trusted fails closed with 403 before the
+    // endpoint runs. This case uses /sign-in/email rather than
+    // /sign-up/email because Better Auth rate-limits sign-up paths to 3
+    // requests per 10s window and the tests above already consume that
+    // budget; sign-in carries the same form-CSRF origin enforcement with a
+    // fresh budget, and every request above is itself accepted with the
+    // trusted loopback origin.
+    const crossOrigin = await postJson(
+      "/sign-in/email",
+      {
+        email: "opennext-cross-origin@example.com",
+        password: "cross-origin-password-123",
+      },
+      { origin: "https://evil.example.com" },
+    );
+    assert.equal(crossOrigin.status, 403);
+
+    // The identical request from the trusted origin passes origin
+    // enforcement and reaches credential validation: 401 for the unknown
+    // account, not 403 — the rejection above is origin-specific.
+    const trusted = await postJson("/sign-in/email", {
+      email: "opennext-cross-origin@example.com",
+      password: "cross-origin-password-123",
+    });
+    assert.equal(trusted.status, 401);
+  });
 });

@@ -25,7 +25,7 @@ pnpm --filter @tomny-dev/auth-next-example test        # node:test route tests +
 pnpm --filter @tomny-dev/auth-next-example build:opennext # representative OpenNext/Cloudflare bundle build
 ```
 
-The tests exercise the real route handler end to end against the real pinned Better Auth install: signup with `Secure`/`HttpOnly` session cookies, `get-session`, cross-origin rejection (403), wrong-password rejection (401) and immediate session revocation on sign-out. The `opennext-worker` suite builds this app through the OpenNext/Cloudflare adapter pipeline (reusing a fresh `.open-next` build, rebuilding when sources are newer) and executes the produced worker through the pinned wrangler local-dev pipeline against a disposable local D1, covering signup persistence, authenticated session reads and revocation rejection on the loopback development origin. No real credentials or remote services are involved.
+The tests exercise the real route handler end to end against the real pinned Better Auth install: signup with `Secure`/`HttpOnly` session cookies, `get-session`, cross-origin rejection (403), wrong-password rejection (401) and immediate session revocation on sign-out. The `opennext-worker` suite builds this app through the OpenNext/Cloudflare adapter pipeline (reusing a fresh `.open-next` build, rebuilding when sources are newer) and executes the produced worker through the pinned wrangler local-dev pipeline against a disposable local D1, covering signup persistence, authenticated session reads, cross-origin rejection (403) and revocation rejection on the loopback development origin. No real credentials or remote services are involved.
 
 ## Scope notes
 
