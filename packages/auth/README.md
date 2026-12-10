@@ -53,3 +53,4 @@ const session = await getSession(auth, request); // or auth.getSession(request)
 - All database schemas and migrations stay application-owned; generate them from the pinned install (`better-auth/db/migration`) or the Better Auth CLI.
 - The UI entry points (`@tomny-dev/uzi`) never import this module; `scripts/verify-client-boundary.mjs` and `scripts/verify-ui-only-consumer.mjs` enforce the split.
 - Public signup grants no application permissions; authorization stays application-owned.
+- Integration coverage stays self-contained: native workerd D1 fixtures with the pinned install (migrations, sessions, revocation, rate limiting) plus a disposable loopback-only synthetic identity provider for account-linking behavior.

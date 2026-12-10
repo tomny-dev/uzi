@@ -194,6 +194,8 @@ jobs:
 
       - name: Build auth Next example
         run: pnpm --filter @tomny-dev/auth-next-example build
+      - name: Build auth Next example with OpenNext
+        run: pnpm --filter @tomny-dev/auth-next-example build:opennext
 
       - name: Test auth Next example routes
         run: pnpm --filter @tomny-dev/auth-next-example test

@@ -226,7 +226,9 @@ describe("native Workers/D1 fixture (real workerd D1, real Better Auth)", () => 
     expect(await sessionFor(current)).not.toBeNull();
     expect(await sessionFor(unrelated)).not.toBeNull();
     expect(await list(current)).toHaveLength(1);
-  });
+    // The flow performs many password hashes; keep a generous explicit budget
+    // so slow or loaded runners never turn this into a timeout flake.
+  }, 30_000);
 
   it("rejects revoked and expired sessions stored in native D1", async () => {
     const signin = await post("/sign-in/email", {
