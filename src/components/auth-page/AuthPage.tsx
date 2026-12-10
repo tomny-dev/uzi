@@ -271,8 +271,8 @@ export function AuthPage({
       <AuthForm onSubmit={submit} noValidate aria-busy={pending}>
         <AuthField htmlFor={emailId} label={signup ? "Email" : signInIdentifier?.label ?? "Email"} error={errors.email}>
           <Input
-            id={emailId} name={signup ? "email" : "username"} type={signup ? "email" : signInIdentifier?.type ?? "email"} placeholder={signup ? "you@example.com" : signInIdentifier?.placeholder ?? "you@example.com"} value={email}
-            autoComplete={signup ? "email" : signInIdentifier?.autoComplete ?? "username"} maxLength={signup ? 254 : signInIdentifier?.maxLength} required disabled={disabled || pending}
+            id={emailId} name={identifierIsEmail ? "email" : "username"} type={signup ? "email" : signInIdentifier?.type ?? "email"} placeholder={signup ? "you@example.com" : signInIdentifier?.placeholder ?? "you@example.com"} value={email}
+            autoComplete={signup ? "email" : signInIdentifier?.autoComplete ?? (identifierIsEmail ? "email" : "username")} maxLength={signup ? 254 : signInIdentifier?.maxLength} required disabled={disabled || pending}
             aria-invalid={!!errors.email} aria-describedby={errors.email ? emailId + "-error" : undefined}
             onChange={(event) => { setEmail(event.target.value); setErrors((old) => ({ ...old, email: "" })); }}
           />
@@ -336,7 +336,7 @@ export function AuthPage({
           </p>
         )}
         <Button type="submit" variant="primary" size="lg" disabled={disabled || pending || (signup ? !onSignUp : !onSignIn)}>
-          {pending ? (signup ? "Creating account..." : "Signing in...") : (signup ? "Create account" : "Sign in")}
+          {pending && pendingProvider === null ? (signup ? "Creating account..." : "Signing in...") : (signup ? "Create account" : "Sign in")}
         </Button>
       </AuthForm>
     </AuthCard>

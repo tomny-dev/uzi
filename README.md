@@ -82,6 +82,7 @@ it; deployments must be invoked explicitly from a downstream repository.
 - [Application Scaffolding](docs/guides/application-scaffolding.md) — Page structure, empty states, and stats
 - [Visual Hierarchy](docs/guides/visual-hierarchy.md) — Surface, typography, border, and toolbar conventions
 - [Form Patterns](docs/guides/form-patterns.md) — Input, Select, MultiSelect, and SegmentedToggle
+- [Authentication](docs/guides/authentication.md) — Provider and email authentication UI boundaries
 - [AI Chat](docs/guides/ai-chat.md) — Streaming API contracts, scope authorization, and renderers
 - [SSR and Next.js](docs/ssr.md) — Server rendering, stylesheet imports, and server-safe exports
 

@@ -19,7 +19,8 @@ export function AuthEmailActionPage({ mode, onSubmit, initialEmail = "", disable
   const [email, setEmail] = React.useState(initialEmail);
   const [pending, setPending] = React.useState(false);
   const [sent, setSent] = React.useState(false);
-  const [error, setError] = React.useState("");
+  const [fieldError, setFieldError] = React.useState("");
+  const [requestError, setRequestError] = React.useState("");
   const busy = React.useRef(false);
   const id = React.useId();
   const recovery = mode === "recovery";
@@ -28,17 +29,19 @@ export function AuthEmailActionPage({ mode, onSubmit, initialEmail = "", disable
     if (busy.current || disabled || sent) return;
     const value = email.trim();
     if (value.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
-      setError("Enter a valid email address");
+      setRequestError("");
+      setFieldError("Enter a valid email address");
       return;
     }
     busy.current = true;
     setPending(true);
-    setError("");
+    setFieldError("");
+    setRequestError("");
     try {
       await onSubmit(value);
       setSent(true);
     } catch (failure) {
-      setError("Unable to complete the request. Try again.");
+      setRequestError("Unable to complete the request. Try again.");
       onError?.(failure);
     } finally {
       busy.current = false;
@@ -49,12 +52,13 @@ export function AuthEmailActionPage({ mode, onSubmit, initialEmail = "", disable
     <AuthCard {...layout} title={recovery ? "Reset password" : "Verify your email"}>
       {sent ? <p role="status">If this email is eligible, you will receive a link shortly.</p> :
         <AuthForm onSubmit={submit} noValidate aria-busy={pending}>
-          <AuthField htmlFor={id} label="Email">
+          <AuthField htmlFor={id} label="Email" error={fieldError}>
             <Input id={id} name="email" type="email" autoComplete="email" maxLength={254}
               required value={email} disabled={disabled || pending}
-              onChange={event => { setEmail(event.target.value); setError(""); }} />
+              aria-invalid={!!fieldError} aria-describedby={fieldError ? id + "-error" : undefined}
+              onChange={event => { setEmail(event.target.value); setFieldError(""); setRequestError(""); }} />
           </AuthField>
-          {error && <p role="alert" className={styles.error}>{error}</p>}
+          {requestError && <p role="alert" className={styles.error}>{requestError}</p>}
           <Button type="submit" disabled={disabled || pending}>{pending ? "Sending..." : recovery ? "Send reset link" : "Send verification link"}</Button>
         </AuthForm>}
     </AuthCard>

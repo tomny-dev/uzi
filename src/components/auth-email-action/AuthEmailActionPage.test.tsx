@@ -15,6 +15,22 @@ describe("AuthEmailActionPage", () => {
     resolve();
     await waitFor(() => expect(screen.getByRole("status").textContent).toContain("If this email is eligible"));
   });
+  it("associates invalid email errors with the input and clears them on edit", () => {
+    const onSubmit = vi.fn();
+    render(<AuthEmailActionPage mode="recovery" onSubmit={onSubmit} />);
+    const email = screen.getByLabelText("Email");
+    fireEvent.click(screen.getByRole("button", { name: "Send reset link" }));
+    const error = screen.getByRole("alert");
+    expect(error.textContent).toBe("Enter a valid email address");
+    expect(email.getAttribute("aria-invalid")).toBe("true");
+    expect(email.getAttribute("aria-describedby")).toBe(error.id);
+    expect(error.id).toBeTruthy();
+    expect(onSubmit).not.toHaveBeenCalled();
+    fireEvent.change(email, { target: { value: "person@example.com" } });
+    expect(email.getAttribute("aria-invalid")).toBe("false");
+    expect(email.getAttribute("aria-describedby")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
   it("does not claim delivery after a failure", async () => {
     const onSubmit = vi.fn().mockRejectedValue(new Error("internal details"));
     render(<AuthEmailActionPage mode="verification" onSubmit={onSubmit} initialEmail="person@example.com" />);
@@ -22,5 +38,6 @@ describe("AuthEmailActionPage", () => {
     await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Unable to complete"));
     expect(screen.queryByRole("status")).toBeNull();
     expect(screen.queryByText("internal details")).toBeNull();
+    expect(screen.getByLabelText("Email").getAttribute("aria-invalid")).toBe("false");
   });
 });

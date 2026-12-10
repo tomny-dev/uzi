@@ -10,6 +10,8 @@ describe("AuthPage", () => {
     fireEvent.click(screen.getByRole("button", { name: /^sign in$/i, hidden: false }));
     expect(screen.getByText("Email is required")).toBeTruthy();
     expect(onSignIn).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Email").getAttribute("name")).toBe("email");
+    expect(screen.getByLabelText("Email").getAttribute("autocomplete")).toBe("email");
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "  user@example.com  " } });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "secret" } });
     fireEvent.click(screen.getByRole("button", { name: /^sign in$/i, hidden: false }));
@@ -68,6 +70,8 @@ describe("AuthPage", () => {
     render(<AuthPage onSignIn={onSignIn}
       signInIdentifier={{ type: "text", label: "Email or username", placeholder: "Your account" }}
       minSignInPasswordLength={8} />);
+    expect(screen.getByLabelText("Email or username").getAttribute("name")).toBe("username");
+    expect(screen.getByLabelText("Email or username").getAttribute("autocomplete")).toBe("username");
     fireEvent.change(screen.getByLabelText("Email or username"), { target: { value: "  trader42  " } });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "securepassword" } });
     fireEvent.click(screen.getByRole("button", { name: /^sign in$/i }));
@@ -151,8 +155,27 @@ describe("provider authentication actions", () => {
     render(<AuthPage onSignIn={onSignIn} providers={[{ id: "google", label: "Continue with Google", onSelect }]} />);
     fireEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
     expect((screen.getByRole("button", { name: "Sign in" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Connecting..." }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Signing in..." })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(onSignIn).not.toHaveBeenCalled();
     reject(new Error("private provider detail"));
     await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Unable to continue with this provider. Try again."));
     expect(screen.queryByText("private provider detail")).toBeNull();
+    expect((screen.getByRole("button", { name: "Sign in" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+  it("shows credential pending only for credential submission", async () => {
+    let resolve!: () => void;
+    const onSignIn = vi.fn(() => new Promise<void>(done => { resolve = done; }));
+    const onSelect = vi.fn();
+    render(<AuthPage onSignIn={onSignIn} initialEmail="person@example.com" providers={[{ id: "google", label: "Continue with Google", onSelect }]} />);
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "password123" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect((screen.getByRole("button", { name: "Signing in..." }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Continue with Google" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
+    expect(onSelect).not.toHaveBeenCalled();
+    resolve();
+    await waitFor(() => expect((screen.getByRole("button", { name: "Sign in" }) as HTMLButtonElement).disabled).toBe(false));
   });
 });
