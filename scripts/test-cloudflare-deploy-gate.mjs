@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 
 const workflow = readFileSync(".github/workflows/cloudflare-deploy.yml", "utf8");
 const qualityWorkflow = readFileSync(".github/workflows/cloudflare-quality.yml", "utf8");
@@ -284,6 +284,82 @@ try {
     );
   }
   gateCases += 1;
+
+  // Execute the actual run blocks with an isolated PATH and a recording pnpm
+  // stub. No Wrangler binary, network, or Cloudflare credentials are used.
+  // The Ubuntu workflows use empty Bash arrays under nounset (Bash >= 4.4).
+  // Resolve the supported shell from the developer's PATH before isolating it;
+  // macOS's system Bash 3.2 is not sufficient, and must not silently skip tests.
+  const bashProbe = spawnSync("bash", ["-c",
+    'if (( BASH_VERSINFO[0] > 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] >= 4) )); then printf "%s" "$BASH"; else exit 1; fi',
+  ], {
+    encoding: "utf8",
+    env: { PATH: process.env.PATH ?? "/usr/bin:/bin" },
+  });
+  assert.equal(bashProbe.status, 0,
+    "Offline Wrangler command sequencing requires Bash 4.4+ on PATH (install a newer Bash and put it first on PATH).");
+  const bashPath = bashProbe.stdout;
+  assert.ok(isAbsolute(bashPath), "Expected an absolute Bash executable path");
+
+  const stubDir = mkdtempSync(join(fixtureDir, "stub-"));
+  const commandLog = join(stubDir, "commands.jsonl");
+  writeFileSync(join(stubDir, "pnpm"), `#!${process.execPath}\n` +
+    `import { appendFileSync } from "node:fs";\n` +
+    `const args = process.argv.slice(2);\n` +
+    `appendFileSync(process.env.COMMAND_LOG, JSON.stringify(args) + "\\n");\n` +
+    `if (process.env.FAIL_MIGRATION === "1" && args[2] === "d1") process.exit(17);\n`,
+    { mode: 0o700 });
+  const appDir = mkdtempSync(join(fixtureDir, "app with spaces-"));
+  writeFileSync(join(appDir, filename), "{}");
+  function runCommands(block, environment, overrides = {}) {
+    const marker = "        run: |\n";
+    const offset = block.indexOf(marker);
+    assert.notEqual(offset, -1, "migration run block missing");
+    const lines = block.slice(offset + marker.length).split("\n");
+    const end = lines.findIndex(line => line.trim() && !line.startsWith("          "));
+    const script = lines.slice(0, end < 0 ? lines.length : end)
+      .map(line => line.slice(10)).join("\n");
+    writeFileSync(commandLog, "");
+    const result = spawnSync(bashPath, ["-c", script], {
+      cwd: fixtureDir, encoding: "utf8",
+      env: {
+        PATH: stubDir, COMMAND_LOG: commandLog, APP_DIRECTORY: appDir,
+        DATABASE_BINDING: "DB", WRANGLER_CONFIG: filename, WRANGLER_VERSION: "4.163.0",
+        WRANGLER_ENVIRONMENT: environment, RUNNER_TEMP: fixtureDir, ...overrides,
+      },
+    });
+    assert.ifError(result.error);
+    const commands = readFileSync(commandLog, "utf8").trim().split("\n").filter(Boolean).map(line => JSON.parse(line));
+    return { status: result.status, commands };
+  }
+  const localSteps = [
+    [deploySteps.get("Apply migrations to fresh local D1 first"), "cloudflare-deploy-d1"],
+    [qualitySteps.get("Verify D1 migrations against fresh local database"), "cloudflare-quality-d1"],
+  ];
+  const remoteStep = deploySteps.get("Migrate remote D1, then deploy Worker");
+  const prefix = ["dlx", "wrangler@4.163.0"];
+  const config = ["--config", join(appDir, filename)];
+  let commandCases = 0;
+  for (const environment of ["", "dev"]) {
+    const selection = environment ? ["--env", environment] : [];
+    for (const [block, persistence] of localSteps) {
+      assert.deepEqual(runCommands(block, environment), { status: 0, commands: [
+        [...prefix, "d1", "migrations", "apply", "DB", "--local", ...selection, ...config,
+          "--persist-to", join(fixtureDir, persistence)],
+      ] });
+      commandCases++;
+    }
+    const migration = [...prefix, "d1", "migrations", "apply", "DB", "--remote", ...selection, ...config];
+    const deploy = [...prefix, "deploy", ...selection, ...config];
+    assert.deepEqual(runCommands(remoteStep, environment), { status: 0, commands: [migration, deploy] });
+    assert.deepEqual(runCommands(remoteStep, environment, { FAIL_MIGRATION: "1" }), { status: 17, commands: [migration] });
+    commandCases += 2;
+  }
+  for (const block of [...localSteps.map(([step]) => step), remoteStep]) {
+    assert.deepEqual(runCommands(block, "dev;invalid"), { status: 1, commands: [] });
+    commandCases++;
+  }
+  console.log(`Offline Wrangler command sequencing passed ${commandCases} cases`);
 
   console.log(
     `Protected Cloudflare deployment resource guard passed ${behaviorCases} behavior cases and ${gateCases} workflow gates`,
