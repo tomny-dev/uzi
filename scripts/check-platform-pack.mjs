@@ -1,9 +1,40 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 
+// Entry points every Uzi archive carries. Platform modules are not hardcoded:
+// they are derived from the manifest's declared export set, so a candidate pack
+// is held to the modules it declares (for example ./auth) while a frozen
+// published archive is only held to what that release actually shipped.
+const CORE_REQUIRED = [
+  "package.json",
+  "dist/index.js", "dist/index.d.ts",
+  "dist/index.cjs",
+  "dist/server.js", "dist/server.d.ts",
+  "dist/utils.js", "dist/utils.d.ts",
+  "dist/style.css",
+];
+
+const PLATFORM_INDEX = /^\.\/dist\/([A-Za-z0-9_.-]+)\/index\.(?:js|d\.ts)$/;
+
+function declaredPlatformModules(manifest) {
+  const modules = new Set();
+  const walk = (value) => {
+    if (typeof value === "string") {
+      const match = PLATFORM_INDEX.exec(value);
+      if (match) modules.add(match[1]);
+      return;
+    }
+    if (value !== null && typeof value === "object") {
+      for (const nested of Object.values(value)) walk(nested);
+    }
+  };
+  for (const target of Object.values(manifest.exports ?? {})) walk(target);
+  return [...modules].sort();
+}
+
 // Validate npm's candidate pack report for the consolidated Uzi archive before
 // installing the actual tarball. The published package must carry the UI entry
-// points and both compiled platform modules (Cloudflare and AI). This is a
+// points and every compiled platform module its manifest declares. This is a
 // local compatibility check, not an authorization to publish.
 export function checkPlatformPack(manifest, packed, tarball) {
   assert.equal(manifest.name, "@tomny-dev/uzi");
@@ -15,17 +46,12 @@ export function checkPlatformPack(manifest, packed, tarball) {
 
   const files = packed.files.map(file => file.path);
   assert.equal(new Set(files).size, files.length, "Duplicate packed files");
-  for (const required of [
-    "package.json",
-    "dist/index.js", "dist/index.d.ts",
-    "dist/index.cjs",
-    "dist/server.js", "dist/server.d.ts",
-    "dist/utils.js", "dist/utils.d.ts",
-    "dist/style.css",
-    "dist/cloudflare/index.js", "dist/cloudflare/index.d.ts",
-    "dist/ai/index.js", "dist/ai/index.d.ts",
-  ]) {
-    assert.ok(files.includes(required), `Missing packed file: ${required}`);
+  const required = [...CORE_REQUIRED];
+  for (const module of declaredPlatformModules(manifest)) {
+    required.push(`dist/${module}/index.js`, `dist/${module}/index.d.ts`);
+  }
+  for (const file of required) {
+    assert.ok(files.includes(file), `Missing packed file: ${file}`);
   }
   for (const path of files) {
     // Only the public manifest, docs and compiled runtime/declarations/styles

@@ -147,7 +147,7 @@ export type { SegmentedToggleProps, SegmentedToggleOption } from "./components/s
 export { SegmentedToggle } from "./components/segmented-toggle/SegmentedToggle";
 
 // Complete authentication experience (application owns the API and sessions)
-export type { AuthPageProps, AuthCredentials, AuthAdditionalField, AuthIdentifierOptions } from "./components/auth-page/AuthPage";
+export type { AuthPageProps, AuthCredentials, AuthAdditionalField, AuthIdentifierOptions, AuthProviderAction } from "./components/auth-page/AuthPage";
 export { AuthPage } from "./components/auth-page/AuthPage";
 
 // Shared authentication UI primitives
@@ -163,8 +163,13 @@ export type {
   SignInPageProps,
   SignUpPageProps,
   ForgotPasswordPageProps,
+  ResetPasswordPageProps,
 } from "./components/auth-pages/AuthPages";
-export { SignInPage, SignUpPage, ForgotPasswordPage } from "./components/auth-pages/AuthPages";
+export { SignInPage, SignUpPage, ForgotPasswordPage, ResetPasswordPage } from "./components/auth-pages/AuthPages";
+
+// Account session UI (application owns session data and revocation calls)
+export type { AuthSessionSummary, AuthSessionsPanelProps } from "./components/auth-sessions/AuthSessionsPanel";
+export { AuthSessionsPanel } from "./components/auth-sessions/AuthSessionsPanel";
 
 // DataTable — sortable, paginated, selectable data table template
 export type {
@@ -216,3 +221,6 @@ export type { AIChatDockProps } from "./components/ai-chat/AIChatDock";
 
 export { FloatingActionStack, FloatingActionButton } from "./components/floating-action-stack/FloatingActionStack";
 export type { FloatingActionStackProps, FloatingActionButtonProps } from "./components/floating-action-stack/FloatingActionStack";
+
+export type { AuthEmailActionPageProps } from "./components/auth-email-action/AuthEmailActionPage";
+export { AuthEmailActionPage } from "./components/auth-email-action/AuthEmailActionPage";

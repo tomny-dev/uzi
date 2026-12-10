@@ -1,6 +1,7 @@
 import { copyFileSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { assistantUiPins } from "./assistant-ui-pins.mjs";
 
 const root = realpathSync(fileURLToPath(new URL("../", import.meta.url)));
 const example = join(root, "examples/cloudflare-app");
@@ -23,7 +24,10 @@ if (!wranglerVersion) throw new Error("Example must pin Wrangler");
 manifest.name = "uzi-cloudflare-app";
 manifest.packageManager = packageManager;
 manifest.engines = engines;
-manifest.pnpm = pnpm;
+manifest.pnpm = {
+  ...(pnpm ?? {}),
+  overrides: { ...(pnpm?.overrides ?? {}), ...assistantUiPins },
+};
 manifest.dependencies["@tomny-dev/uzi"] = uziVersion;
 manifest.devDependencies.wrangler = wranglerVersion;
 manifest.scripts.dev = "pnpm build && wrangler dev --local --config wrangler.local.jsonc --ip 127.0.0.1";

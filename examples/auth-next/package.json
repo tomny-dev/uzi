@@ -1,0 +1,38 @@
+{
+  "name": "@tomny-dev/auth-next-example",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Representative Next.js application using the optional @tomny-dev/uzi/auth server-side integration with a pinned Better Auth install and a node:sqlite database",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test tests/*.node.mjs",
+    "build:opennext": "SKIP_WRANGLER_CONFIG_CHECK=yes opennextjs-cloudflare build"
+  },
+  "dependencies": {
+    "@tomny-dev/uzi": "workspace:*",
+    "better-auth": "1.7.30",
+    "next": "16.5.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@opennextjs/cloudflare": "^1.20.20",
+    "@types/node": "^24.10.1",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "^5.4.3",
+    "wrangler": "4.172.1"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tomny-dev/uzi.git",
+    "directory": "examples/auth-next"
+  }
+}

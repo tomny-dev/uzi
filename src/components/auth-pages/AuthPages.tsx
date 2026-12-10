@@ -27,16 +27,18 @@ interface FieldProps {
   id: string;
   children: React.ReactNode;
   error?: string;
+  /** When set, the rendered error carries this id so inputs can reference it. */
+  errorId?: string;
 }
 
-function Field({ label, id, children, error }: FieldProps) {
+function Field({ label, id, children, error, errorId }: FieldProps) {
   return (
     <div className={styles.field}>
       <label htmlFor={id} className={styles.label}>
         {label}
       </label>
       {children}
-      {error && <span className={styles.error}>{error}</span>}
+      {error && <span id={errorId} className={styles.error}>{error}</span>}
     </div>
   );
 }
@@ -49,14 +51,26 @@ interface PasswordFieldProps {
   value?: string;
   onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
   error?: string;
+  /** Id the rendered error carries; pairs with the input's aria-describedby. */
+  errorId?: string;
+  /** aria-describedby target for the field error, when one is shown. */
+  describedBy?: string;
+  /** Marks the input invalid for assistive technology. */
+  invalid?: boolean;
+  /** Password-manager hint; reset flows should pass "new-password". */
+  autoComplete?: string;
+  /** Prevent interaction while the application's reset API is in flight. */
+  disabled?: boolean;
+  /** Maximum length enforced by the input, matching the app's server policy. */
+  maxLength?: number;
 }
 
-function PasswordField({ id, label, placeholder, value, onChange, error }: PasswordFieldProps) {
+function PasswordField({ id, label, placeholder, value, onChange, error, errorId, describedBy, invalid, autoComplete, disabled, maxLength }: PasswordFieldProps) {
   const [show, setShow] = React.useState(false);
   const toggleRef = React.useRef<HTMLButtonElement>(null);
 
   return (
-    <Field label={label ?? "Password"} id={id} error={error}>
+    <Field label={label ?? "Password"} id={id} error={error} errorId={errorId}>
       <div className={styles.passwordWrapper}>
         <input
           id={id}
@@ -65,7 +79,11 @@ function PasswordField({ id, label, placeholder, value, onChange, error }: Passw
           value={value}
           onChange={onChange}
           className={styles.input}
-          autoComplete="current-password"
+          autoComplete={autoComplete ?? "current-password"}
+          aria-describedby={describedBy}
+          aria-invalid={invalid || undefined}
+          disabled={disabled}
+          maxLength={maxLength}
         />
         <button
           ref={toggleRef}
@@ -184,6 +202,11 @@ export function SignInPage({
     onSubmit?.({ email, password, rememberMe });
   };
 
+  const emailId = id + "-email";
+  const passwordId = id + "-password";
+  const shownEmailError = submitted ? errors.email : undefined;
+  const shownPasswordError = submitted ? errors.password : undefined;
+
   return (
     <div className={cx(styles.authLayout, className)}>
       <div className={styles.authCard}>
@@ -192,10 +215,10 @@ export function SignInPage({
           <h1 className={styles.authTitle}>{title}</h1>
           {subtitle && <p className={styles.authSubtitle}>{subtitle}</p>}
         </div>
-        <form onSubmit={handleSubmit} className={styles.authForm}>
-          <Field label={emailPlaceholder} id={id + "-email"} error={submitted ? errors.email : undefined}>
+        <form onSubmit={handleSubmit} className={styles.authForm} noValidate>
+          <Field label={emailPlaceholder} id={emailId} error={shownEmailError} errorId={emailId + "-error"}>
             <input
-              id={id + "-email"}
+              id={emailId}
               type="email"
               placeholder="you@example.com"
               value={email}
@@ -203,15 +226,20 @@ export function SignInPage({
               className={styles.input}
               autoComplete="email"
               autoFocus
+              aria-invalid={!!shownEmailError}
+              aria-describedby={shownEmailError ? emailId + "-error" : undefined}
             />
           </Field>
           <PasswordField
             label={passwordPlaceholder}
-            id={id + "-password"}
+            id={passwordId}
             placeholder={passwordPlaceholder}
             value={password}
             onChange={(e) => { setPassword(e.target.value); if (submitted) setSubmitted(false); }}
-            error={submitted ? errors.password : undefined}
+            error={shownPasswordError}
+            errorId={passwordId + "-error"}
+            describedBy={shownPasswordError ? passwordId + "-error" : undefined}
+            invalid={!!shownPasswordError}
           />
           <CheckboxRow
             label={rememberLabel}
@@ -304,6 +332,13 @@ export function SignUpPage({
     onSubmit?.({ email, password, agreed });
   };
 
+  const emailId = id + "-email";
+  const passwordId = id + "-password";
+  const confirmId = id + "-confirm";
+  const shownEmailError = submitted ? errors.email : undefined;
+  const shownPasswordError = submitted ? errors.password : undefined;
+  const shownConfirmError = submitted ? errors.confirmPassword : undefined;
+
   return (
     <div className={cx(styles.authLayout, className)}>
       <div className={styles.authCard}>
@@ -312,10 +347,10 @@ export function SignUpPage({
           <h1 className={styles.authTitle}>{title}</h1>
           {subtitle && <p className={styles.authSubtitle}>{subtitle}</p>}
         </div>
-        <form onSubmit={handleSubmit} className={styles.authForm}>
-          <Field label={emailPlaceholder} id={id + "-email"} error={submitted ? errors.email : undefined}>
+        <form onSubmit={handleSubmit} className={styles.authForm} noValidate>
+          <Field label={emailPlaceholder} id={emailId} error={shownEmailError} errorId={emailId + "-error"}>
             <input
-              id={id + "-email"}
+              id={emailId}
               type="email"
               placeholder="you@example.com"
               value={email}
@@ -323,23 +358,31 @@ export function SignUpPage({
               className={styles.input}
               autoComplete="email"
               autoFocus
+              aria-invalid={!!shownEmailError}
+              aria-describedby={shownEmailError ? emailId + "-error" : undefined}
             />
           </Field>
           <PasswordField
             label={passwordPlaceholder}
-            id={id + "-password"}
+            id={passwordId}
             placeholder={passwordPlaceholder}
             value={password}
             onChange={(e) => { setPassword(e.target.value); if (submitted) setSubmitted(false); }}
-            error={submitted ? errors.password : undefined}
+            error={shownPasswordError}
+            errorId={passwordId + "-error"}
+            describedBy={shownPasswordError ? passwordId + "-error" : undefined}
+            invalid={!!shownPasswordError}
           />
           <PasswordField
             label={confirmPasswordPlaceholder}
-            id={id + "-confirm"}
+            id={confirmId}
             placeholder={confirmPasswordPlaceholder}
             value={confirmPassword}
             onChange={(e) => { setConfirmPassword(e.target.value); if (submitted) setSubmitted(false); }}
-            error={submitted ? errors.confirmPassword : undefined}
+            error={shownConfirmError}
+            errorId={confirmId + "-error"}
+            describedBy={shownConfirmError ? confirmId + "-error" : undefined}
+            invalid={!!shownConfirmError}
           />
           {checkboxLabel && (
             <div className={styles.checkboxRow}>
@@ -395,6 +438,10 @@ export function SignUpPage({
 
 // ── Forgot Password Page ──
 export interface ForgotPasswordPageProps extends BaseAuthPageProps {
+  /** Resolves after the app-owned recovery request completes. */
+  onSubmit?: (data: Record<string, string | boolean>) => unknown;
+  /** Receives request failures; user-facing errors remain generic. */
+  onError?: (error: unknown) => void;
   /** Email placeholder */
   emailPlaceholder?: string;
   /** Button text */
@@ -410,6 +457,7 @@ export function ForgotPasswordPage({
   subtitle = "Enter your email and we'll send a reset link",
   footer,
   onSubmit,
+  onError,
   loading = false,
   brand,
   className,
@@ -422,13 +470,34 @@ export function ForgotPasswordPage({
   const [email, setEmail] = React.useState("");
   const [error, setError] = React.useState("");
   const [sent, setSent] = React.useState(false);
+  const [pending, setPending] = React.useState(false);
+  const [requestError, setRequestError] = React.useState("");
+  const busy = React.useRef(false);
+  const disabled = loading || pending || !onSubmit;
+  const emailId = id + "-email";
+  const errorId = emailId + "-error";
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.trim()) { setError("Email is required"); return; }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setError("Enter a valid email"); return; }
-    onSubmit?.({ email });
-    setSent(true);
+    if (busy.current || loading || !onSubmit || sent) return;
+    const value = email.trim();
+    setRequestError("");
+    if (!value) { setError("Email is required"); return; }
+    if (value.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) { setError("Enter a valid email"); return; }
+    setError("");
+    busy.current = true;
+    setPending(true);
+    try {
+      await onSubmit({ email: value });
+      setEmail(value);
+      setSent(true);
+    } catch (failure) {
+      setRequestError("Unable to complete the request. Try again.");
+      onError?.(failure);
+    } finally {
+      busy.current = false;
+      setPending(false);
+    }
   };
 
   return (
@@ -440,7 +509,7 @@ export function ForgotPasswordPage({
           {subtitle && <p className={styles.authSubtitle}>{subtitle}</p>}
         </div>
         {sent ? (
-          <div className={styles.sentMessage}>
+          <div className={styles.sentMessage} role="status">
             <p className={styles.sentText}>
               If an account exists for <strong>{email}</strong>, you'll receive a reset link shortly.
             </p>
@@ -449,25 +518,32 @@ export function ForgotPasswordPage({
             </a>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className={styles.authForm}>
-            <Field label={emailPlaceholder} id={id + "-email"} error={error}>
+          <form onSubmit={handleSubmit} className={styles.authForm} noValidate aria-busy={loading || pending}>
+            <Field label={emailPlaceholder} id={emailId} error={error} errorId={errorId}>
               <input
-                id={id + "-email"}
+                id={emailId}
+                name="email"
                 type="email"
+                maxLength={254}
+                required
+                disabled={disabled}
+                aria-invalid={!!error}
+                aria-describedby={error ? errorId : undefined}
                 placeholder="you@example.com"
                 value={email}
-                onChange={(e) => { setEmail(e.target.value); setError(""); }}
+                onChange={(e) => { setEmail(e.target.value); setError(""); setRequestError(""); }}
                 className={styles.input}
                 autoComplete="email"
                 autoFocus
               />
             </Field>
+            {requestError && <p role="alert" className={styles.error}>{requestError}</p>}
             <button
               type="submit"
-              disabled={loading}
+              disabled={disabled}
               className={styles.submitButton}
             >
-              {loading ? (
+              {loading || pending ? (
                 <>
                   <span className={styles.spinner} />
                   Sending...
@@ -476,6 +552,205 @@ export function ForgotPasswordPage({
                 buttonText
               )}
             </button>
+          </form>
+        )}
+        {footer && (
+          <>
+            <hr className={styles.divider} />
+            <p className={styles.authFooter}>{footer}</p>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Reset Password Page (recovery completion) ──
+export interface ResetPasswordPageProps extends Omit<BaseAuthPageProps, "onSubmit"> {
+  /** The recovery token the application reads from its own URL and passes in. */
+  token?: string;
+  /** Neutral message shown when the recovery link is missing or expired. */
+  invalidTokenMessage?: string;
+  /** New password placeholder */
+  passwordPlaceholder?: string;
+  /** Confirm password placeholder */
+  confirmPasswordPlaceholder?: string;
+  /** Button text */
+  buttonText?: string;
+  /** Minimum new-password length; defaults to 8. */
+  minPasswordLength?: number;
+  /** Maximum new-password length the application's server policy allows. */
+  passwordMaxLength?: number;
+  /** App-supplied safe user-facing error (for example a rejected reset). */
+  error?: string;
+  /** Back to sign in link text */
+  backLinkText?: string;
+  /** Back to sign in link href */
+  backLinkHref?: string;
+  /** Prevent interaction until the application's reset API is ready. */
+  disabled?: boolean;
+  /** Called when the application-supplied submit rejects; the raw error stays app-side. */
+  onError?: (error: unknown) => void;
+  /** Called with the recovery token and new password on a valid submit; resolve only after server confirmation. Without a handler, submission is disabled. */
+  onSubmit?: (data: { token: string; password: string }) => unknown;
+}
+
+export function ResetPasswordPage({
+  title = "Set a new password",
+  subtitle,
+  footer,
+  onSubmit,
+  loading = false,
+  brand,
+  className,
+  token,
+  invalidTokenMessage = "This reset link is invalid or has expired. Request a new link to continue.",
+  passwordPlaceholder = "New password",
+  confirmPasswordPlaceholder = "Confirm new password",
+  buttonText = "Reset password",
+  minPasswordLength = 8,
+  passwordMaxLength,
+  error,
+  backLinkText,
+  backLinkHref,
+  disabled = false,
+  onError,
+}: ResetPasswordPageProps) {
+  const id = React.useId();
+  const [password, setPassword] = React.useState("");
+  const [confirmPassword, setConfirmPassword] = React.useState("");
+  const [errors, setErrors] = React.useState<Record<string, string>>({});
+  const [pending, setPending] = React.useState(false);
+  const [completed, setCompleted] = React.useState(false);
+  const [requestError, setRequestError] = React.useState("");
+  const busy = React.useRef(false);
+
+  const validate = (): boolean => {
+    const nextErrors: Record<string, string> = {};
+    if (!password) nextErrors.password = "Password is required";
+    else if (password.length < minPasswordLength) {
+      nextErrors.password = `Password must be at least ${minPasswordLength} characters`;
+    } else if (passwordMaxLength !== undefined && password.length > passwordMaxLength) {
+      nextErrors.password = `Password must be at most ${passwordMaxLength} characters`;
+    }
+    if (password !== confirmPassword) nextErrors.confirmPassword = "Passwords do not match";
+    setErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
+  };
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!token || !onSubmit || loading || busy.current || disabled || completed || pending) return;
+    if (!validate()) return;
+    busy.current = true;
+    setPending(true);
+    setRequestError("");
+    try {
+      await onSubmit({ token, password });
+      setPassword("");
+      setConfirmPassword("");
+      setCompleted(true);
+    } catch (failure) {
+      // Never surface the raw failure; the app receives it through onError.
+      setRequestError("Unable to reset your password. Try again or request a new link.");
+      onError?.(failure);
+    } finally {
+      busy.current = false;
+      setPending(false);
+    }
+  };
+
+  const backLink = backLinkText ? (
+    <a href={backLinkHref} className={styles.backLink}>
+      {backLinkText}
+    </a>
+  ) : null;
+  const shownError = requestError || error;
+  const busyButton = loading || pending;
+  const formDisabled = disabled || busyButton || !onSubmit;
+  const clearLocalErrors = () => {
+    setErrors({});
+    setRequestError("");
+  };
+  const passwordId = id + "-password";
+  const confirmId = id + "-confirm";
+
+  return (
+    <div className={cx(styles.authLayout, className)}>
+      <div className={styles.authCard}>
+        {brand && <div className={styles.authBrand}>{brand}</div>}
+        <div className={styles.authHeader}>
+          <h1 className={styles.authTitle}>{title}</h1>
+          {subtitle && <p className={styles.authSubtitle}>{subtitle}</p>}
+        </div>
+        {!token ? (
+          <div className={styles.sentMessage}>
+            <p className={styles.sentText}>{invalidTokenMessage}</p>
+            {backLink}
+          </div>
+        ) : completed ? (
+          <>
+            <p role="status" className={styles.sentText}>
+              Your password has been reset. You can sign in with your new password.
+            </p>
+            {backLink}
+          </>
+        ) : (
+          <form onSubmit={handleSubmit} className={styles.authForm} noValidate>
+            {shownError && (
+              <p role="alert" className={styles.error}>
+                {shownError}
+              </p>
+            )}
+            <PasswordField
+              label="New password"
+              id={passwordId}
+              placeholder={passwordPlaceholder}
+              value={password}
+              onChange={(event) => {
+                setPassword(event.target.value);
+                clearLocalErrors();
+              }}
+              error={errors.password}
+              errorId={passwordId + "-error"}
+              describedBy={errors.password ? passwordId + "-error" : undefined}
+              invalid={Boolean(errors.password)}
+              autoComplete="new-password"
+              disabled={formDisabled}
+              maxLength={passwordMaxLength}
+            />
+            <PasswordField
+              label="Confirm new password"
+              id={confirmId}
+              placeholder={confirmPasswordPlaceholder}
+              value={confirmPassword}
+              onChange={(event) => {
+                setConfirmPassword(event.target.value);
+                clearLocalErrors();
+              }}
+              error={errors.confirmPassword}
+              errorId={confirmId + "-error"}
+              describedBy={errors.confirmPassword ? confirmId + "-error" : undefined}
+              invalid={Boolean(errors.confirmPassword)}
+              autoComplete="new-password"
+              disabled={formDisabled}
+              maxLength={passwordMaxLength}
+            />
+            <button
+              type="submit"
+              disabled={formDisabled}
+              className={styles.submitButton}
+            >
+              {busyButton ? (
+                <>
+                  <span className={styles.spinner} />
+                  Resetting...
+                </>
+              ) : (
+                buttonText
+              )}
+            </button>
+            {backLink}
           </form>
         )}
         {footer && (

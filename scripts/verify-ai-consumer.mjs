@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { assistantUiPins } from "./assistant-ui-pins.mjs";
 import { packConsumerArchive } from "./pack-consumer-archive.mjs";
 
 const root = realpathSync(fileURLToPath(new URL("../", import.meta.url)));
@@ -25,6 +26,7 @@ try {
     private: true,
     type: "module",
     packageManager: ui.packageManager,
+    pnpm: { overrides: { ...assistantUiPins } },
     dependencies: {
       [ui.name]: "file:./" + packed.filename,
       ai: ui.devDependencies.ai,

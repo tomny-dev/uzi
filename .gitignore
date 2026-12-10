@@ -6,3 +6,6 @@ package-lock.json
 storybook-static/
 .wrangler/
 .dev.vars*
+examples/auth-next/.next/
+examples/auth-next/.open-next/
+examples/auth-next/auth.db

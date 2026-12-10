@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rename
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { assistantUiPins } from "./assistant-ui-pins.mjs";
 import { packConsumerArchive } from "./pack-consumer-archive.mjs";
 
 const root = realpathSync(fileURLToPath(new URL("../", import.meta.url)));
@@ -37,6 +38,7 @@ try {
   assert.equal(bareManifest.dependencies.ai, undefined);
   writeFileSync(join(bare, "check.mjs"), `
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { apiError, requireD1, MissingBindingError } from "@tomny-dev/uzi/cloudflare";
 
 // Worker/D1 helpers need no dependencies: they work with nothing else
@@ -72,7 +74,31 @@ await assert.rejects(() => import("@tomny-dev/uzi/ai"), error => {
   assert.match(error.message ?? "", /['"]ai['"]/);
   return true;
 });
-console.log("Bare packed archive passed: Cloudflare works with no dependencies; UI and AI fail only on their own missing peers.");
+// The auth subpath is checked only when the archive's manifest declares it:
+// candidate packs prove the injected-factory contract end to end, while frozen
+// published releases are held to what they actually shipped.
+const barePkg = JSON.parse(readFileSync(new URL("./node_modules/@tomny-dev/uzi/package.json", import.meta.url), "utf8"));
+if (Object.hasOwn(barePkg.exports ?? {}, "./auth")) {
+  const authModule = await import("@tomny-dev/uzi/auth");
+  for (const name of ["createAuth", "buildUziAuthOptions", "getSession", "requireSession"]) {
+    if (typeof authModule[name] !== "function") throw new Error("Missing auth export: " + name);
+  }
+  let originRejection = null;
+  try {
+    authModule.createAuth({
+      betterAuth: () => ({}),
+      database: {},
+      secret: "bare-archive-check-secret-value",
+      baseURL: "http://app.example.com",
+    });
+  } catch (error) {
+    originRejection = error;
+  }
+  if (!(originRejection && originRejection.name === "UziAuthConfigError")) {
+    throw new Error("createAuth must enforce exact https origins without Better Auth installed");
+  }
+}
+console.log("Bare packed archive passed: Cloudflare works with no dependencies; UI and AI fail only on their own missing peers; the auth subpath is proven when the manifest declares it.");
 `);
   execFileSync(process.execPath, ["check.mjs"], { cwd: bare, stdio: "inherit" });
 
@@ -83,6 +109,7 @@ console.log("Bare packed archive passed: Cloudflare works with no dependencies; 
     private: true,
     type: "module",
     packageManager: ui.packageManager,
+    pnpm: { overrides: { ...assistantUiPins } },
     dependencies: {
       [ui.name]: "file:./" + packed.filename,
       react: example.dependencies.react,
@@ -93,7 +120,8 @@ console.log("Bare packed archive passed: Cloudflare works with no dependencies; 
   run("pnpm", ["install", "--lockfile-only", "--ignore-scripts"]);
   const lock = readFileSync(join(consumer, "pnpm-lock.yaml"), "utf8");
   assert.doesNotMatch(lock, /(?:workspace:|link:)/);
-  assert.doesNotMatch(lock, /@tomny-dev\/(?:cloudflare|ai)(?:['":@/]|$)/m);
+  assert.doesNotMatch(lock, /@tomny-dev\/(?:cloudflare|ai|auth)(?:['":@/]|$)/m);
+  assert.doesNotMatch(lock, /better-auth/);
   run("pnpm", ["install", "--frozen-lockfile"]);
   assert.equal(readFileSync(join(consumer, "pnpm-lock.yaml"), "utf8"), lock);
   const installed = realpathSync(join(consumer, "node_modules", ui.name));
@@ -105,6 +133,7 @@ console.log("Bare packed archive passed: Cloudflare works with no dependencies; 
 
   write("server.mjs", `
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -116,7 +145,7 @@ import { apiError, requireD1, MissingBindingError } from "@tomny-dev/uzi/cloudfl
 const require = createRequire(import.meta.url);
 // Legacy separately published packages and Wrangler are not dependencies of
 // the consolidated archive; only the Uzi subpaths ship platform code.
-for (const name of ["@tomny-dev/cloudflare", "@tomny-dev/ai", "wrangler"]) {
+for (const name of ["@tomny-dev/cloudflare", "@tomny-dev/ai", "@tomny-dev/auth", "wrangler"]) {
   assert.throws(() => require.resolve(name), { code: "MODULE_NOT_FOUND" });
 }
 assert.equal(typeof globalThis.document, "undefined");
@@ -125,6 +154,18 @@ assert.match(getThemeScript(), /data-uzi-theme/);
 assert.equal(cx("server", false, "safe"), "server safe");
 assert.match(require("@tomny-dev/uzi/server").getThemeScript(), /data-uzi-theme/);
 assert.equal(require("@tomny-dev/uzi/utils").cx("server", false, "safe"), "server safe");
+// The auth module is part of the same archive and loads for UI-only
+// consumers without Better Auth installed, but only when the installed
+// manifest declares the subpath; published releases are held to their own
+// export set.
+const installedPkg = JSON.parse(readFileSync("./node_modules/@tomny-dev/uzi/package.json", "utf8"));
+if (Object.hasOwn(installedPkg.exports ?? {}, "./auth")) {
+  const authModule = await import("@tomny-dev/uzi/auth");
+  for (const name of ["createAuth", "buildUziAuthOptions", "getSession", "requireSession"]) {
+    if (typeof authModule[name] !== "function") throw new Error("Missing auth export: " + name);
+  }
+}
+assert.throws(() => require.resolve("better-auth"), { code: "MODULE_NOT_FOUND" });
 // The Cloudflare module is part of the same archive and works for Worker
 // consumers in a UI-only install.
 const db = { prepare: () => ({ all: async () => ({ results: [], success: true }) }) };
@@ -150,7 +191,7 @@ createRoot(document.getElementById("root")).render(createElement(Button, null, "
   // UI bundle even though the same archive ships those modules.
   for (const asset of readdirSync(join(consumer, "dist", "assets"))) {
     const source = readFileSync(join(consumer, "dist", "assets", asset), "utf8");
-    assert.doesNotMatch(source, /Missing or invalid D1 binding|createEvidenceRegistry|createHarnessAgent/, `Platform code leaked into browser asset ${asset}`);
+    assert.doesNotMatch(source, /Missing or invalid D1 binding|createEvidenceRegistry|createHarnessAgent|createAuth|UziAuthConfigError/, `Platform code leaked into browser asset ${asset}`);
   }
   console.log("Packed UI-only browser bundle passed without optional platform packages or server-only code.");
 } finally {
