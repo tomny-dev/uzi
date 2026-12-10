@@ -224,3 +224,5 @@ export type { FloatingActionStackProps, FloatingActionButtonProps } from "./comp
 
 export type { AuthEmailActionPageProps } from "./components/auth-email-action/AuthEmailActionPage";
 export { AuthEmailActionPage } from "./components/auth-email-action/AuthEmailActionPage";
+export type { AuthPasswordResetPageProps } from "./components/auth-email-action/AuthPasswordResetPage";
+export { AuthPasswordResetPage } from "./components/auth-email-action/AuthPasswordResetPage";
