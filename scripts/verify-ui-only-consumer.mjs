@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rename
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { assistantUiPins } from "./assistant-ui-pins.mjs";
 import { packConsumerArchive } from "./pack-consumer-archive.mjs";
 
 const root = realpathSync(fileURLToPath(new URL("../", import.meta.url)));
@@ -85,6 +86,7 @@ console.log("Bare packed archive passed: Cloudflare works with no dependencies; 
     private: true,
     type: "module",
     packageManager: ui.packageManager,
+    pnpm: { overrides: { ...assistantUiPins } },
     dependencies: {
       [ui.name]: "file:./" + packed.filename,
       react: example.dependencies.react,

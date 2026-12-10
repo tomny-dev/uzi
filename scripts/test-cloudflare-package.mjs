@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { assistantUiPins } from "./assistant-ui-pins.mjs";
 import { checkPlatformPack } from "./check-platform-pack.mjs";
 
 // Install the built consolidated tarball outside the workspace, rather than
@@ -31,7 +32,7 @@ try {
   const archive = join(consumer, `tomny-dev-uzi-${manifest.version}.tgz`);
   checkPlatformPack(manifest, packed, readFileSync(archive));
   console.log("Consolidated Uzi candidate tarball contents and SHA-512 integrity verified.");
-  writeFileSync(join(consumer, "package.json"), JSON.stringify({ private: true, type: "module" }));
+  writeFileSync(join(consumer, "package.json"), JSON.stringify({ private: true, type: "module", overrides: { ...assistantUiPins } }));
   execFileSync("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund", "--package-lock=false", archive], {
     cwd: consumer,
     stdio: "inherit",
