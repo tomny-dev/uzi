@@ -202,6 +202,11 @@ export function SignInPage({
     onSubmit?.({ email, password, rememberMe });
   };
 
+  const emailId = id + "-email";
+  const passwordId = id + "-password";
+  const shownEmailError = submitted ? errors.email : undefined;
+  const shownPasswordError = submitted ? errors.password : undefined;
+
   return (
     <div className={cx(styles.authLayout, className)}>
       <div className={styles.authCard}>
@@ -211,9 +216,9 @@ export function SignInPage({
           {subtitle && <p className={styles.authSubtitle}>{subtitle}</p>}
         </div>
         <form onSubmit={handleSubmit} className={styles.authForm} noValidate>
-          <Field label={emailPlaceholder} id={id + "-email"} error={submitted ? errors.email : undefined}>
+          <Field label={emailPlaceholder} id={emailId} error={shownEmailError} errorId={emailId + "-error"}>
             <input
-              id={id + "-email"}
+              id={emailId}
               type="email"
               placeholder="you@example.com"
               value={email}
@@ -221,15 +226,20 @@ export function SignInPage({
               className={styles.input}
               autoComplete="email"
               autoFocus
+              aria-invalid={!!shownEmailError}
+              aria-describedby={shownEmailError ? emailId + "-error" : undefined}
             />
           </Field>
           <PasswordField
             label={passwordPlaceholder}
-            id={id + "-password"}
+            id={passwordId}
             placeholder={passwordPlaceholder}
             value={password}
             onChange={(e) => { setPassword(e.target.value); if (submitted) setSubmitted(false); }}
-            error={submitted ? errors.password : undefined}
+            error={shownPasswordError}
+            errorId={passwordId + "-error"}
+            describedBy={shownPasswordError ? passwordId + "-error" : undefined}
+            invalid={!!shownPasswordError}
           />
           <CheckboxRow
             label={rememberLabel}
@@ -322,6 +332,13 @@ export function SignUpPage({
     onSubmit?.({ email, password, agreed });
   };
 
+  const emailId = id + "-email";
+  const passwordId = id + "-password";
+  const confirmId = id + "-confirm";
+  const shownEmailError = submitted ? errors.email : undefined;
+  const shownPasswordError = submitted ? errors.password : undefined;
+  const shownConfirmError = submitted ? errors.confirmPassword : undefined;
+
   return (
     <div className={cx(styles.authLayout, className)}>
       <div className={styles.authCard}>
@@ -331,9 +348,9 @@ export function SignUpPage({
           {subtitle && <p className={styles.authSubtitle}>{subtitle}</p>}
         </div>
         <form onSubmit={handleSubmit} className={styles.authForm} noValidate>
-          <Field label={emailPlaceholder} id={id + "-email"} error={submitted ? errors.email : undefined}>
+          <Field label={emailPlaceholder} id={emailId} error={shownEmailError} errorId={emailId + "-error"}>
             <input
-              id={id + "-email"}
+              id={emailId}
               type="email"
               placeholder="you@example.com"
               value={email}
@@ -341,23 +358,31 @@ export function SignUpPage({
               className={styles.input}
               autoComplete="email"
               autoFocus
+              aria-invalid={!!shownEmailError}
+              aria-describedby={shownEmailError ? emailId + "-error" : undefined}
             />
           </Field>
           <PasswordField
             label={passwordPlaceholder}
-            id={id + "-password"}
+            id={passwordId}
             placeholder={passwordPlaceholder}
             value={password}
             onChange={(e) => { setPassword(e.target.value); if (submitted) setSubmitted(false); }}
-            error={submitted ? errors.password : undefined}
+            error={shownPasswordError}
+            errorId={passwordId + "-error"}
+            describedBy={shownPasswordError ? passwordId + "-error" : undefined}
+            invalid={!!shownPasswordError}
           />
           <PasswordField
             label={confirmPasswordPlaceholder}
-            id={id + "-confirm"}
+            id={confirmId}
             placeholder={confirmPasswordPlaceholder}
             value={confirmPassword}
             onChange={(e) => { setConfirmPassword(e.target.value); if (submitted) setSubmitted(false); }}
-            error={submitted ? errors.confirmPassword : undefined}
+            error={shownConfirmError}
+            errorId={confirmId + "-error"}
+            describedBy={shownConfirmError ? confirmId + "-error" : undefined}
+            invalid={!!shownConfirmError}
           />
           {checkboxLabel && (
             <div className={styles.checkboxRow}>

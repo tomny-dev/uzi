@@ -110,6 +110,26 @@ describe("SignInPage", () => {
     expect(screen.getByText("Password is required")).toBeTruthy();
   });
 
+  it("associates validation errors with their inputs", () => {
+    render(<SignInPage title="Sign in" footer={signInFooter} />);
+    fireEvent.click(getSubmitButton());
+    const email = getEmailInput();
+    const password = getPasswordInput();
+    expect(email.getAttribute("aria-invalid")).toBe("true");
+    expect(
+      document.getElementById(email.getAttribute("aria-describedby") ?? "")?.textContent,
+    ).toBe("Email is required");
+    expect(password.getAttribute("aria-invalid")).toBe("true");
+    expect(
+      document.getElementById(password.getAttribute("aria-describedby") ?? "")?.textContent,
+    ).toBe("Password is required");
+    fireEvent.change(email, { target: { value: "user@test.com" } });
+    fireEvent.change(password, { target: { value: "secret-password" } });
+    fireEvent.click(getSubmitButton());
+    expect(email.getAttribute("aria-describedby")).toBeNull();
+    expect(password.getAttribute("aria-describedby")).toBeNull();
+  });
+
   it("toggles password visibility", () => {
     render(<SignInPage title="Sign in" footer={signInFooter} />);
     const passwordInput = getPasswordInput();
@@ -196,6 +216,26 @@ describe("SignUpPage", () => {
     fireEvent.click(screen.getByLabelText("I agree"));
     fireEvent.click(getSubmitButton());
     expect(screen.getByText("Passwords do not match")).toBeTruthy();
+  });
+
+  it("associates validation errors with their inputs", () => {
+    render(<SignUpPage title="Sign up" footer={signUpFooter} />);
+    fireEvent.change(getEmailInput(), { target: { value: "person@example.com" } });
+    fireEvent.change(getPasswordInputs()[0], { target: { value: "short" } });
+    fireEvent.click(getSubmitButton());
+    const password = getPasswordInputs()[0];
+    const confirmPassword = getPasswordInputs()[1];
+    expect(password.getAttribute("aria-invalid")).toBe("true");
+    expect(
+      document.getElementById(password.getAttribute("aria-describedby") ?? "")?.textContent,
+    ).toBe("At least 8 characters");
+    expect(confirmPassword.getAttribute("aria-invalid")).toBe("true");
+    expect(
+      document.getElementById(confirmPassword.getAttribute("aria-describedby") ?? "")?.textContent,
+    ).toBe("Passwords do not match");
+    fireEvent.change(password, { target: { value: "longenoughpassword" } });
+    expect(password.getAttribute("aria-describedby")).toBeNull();
+    expect(password.getAttribute("aria-invalid")).toBeNull();
   });
 
   it("shows checkbox agreement error", () => {
