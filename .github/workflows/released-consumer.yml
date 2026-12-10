@@ -19,7 +19,7 @@ on:
         description: Exact published Uzi version
         required: true
         type: string
-        default: '0.21.0'
+        default: '0.22.0'
 
 permissions:
   contents: read
@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
-      UZI_VERSION: ${{ inputs.uzi_version || '0.21.0' }}
+      UZI_VERSION: ${{ inputs.uzi_version || '0.22.0' }}
       WRANGLER_SEND_METRICS: 'false'
     steps:
       - uses: actions/checkout@v4

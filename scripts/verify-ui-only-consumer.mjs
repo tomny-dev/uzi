@@ -18,6 +18,12 @@ const write = (file, contents) => writeFileSync(join(consumer, file), contents);
 try {
   const packed = packConsumerArchive(root, consumer, ui, process.argv.slice(2));
 
+  // The request utilities first shipped in 0.22.0. Keep the existing
+  // consolidated 0.21.x acceptance path working, but require the exports
+  // for every newer archive rather than silently skipping missing exports.
+  const [major, minor] = packed.version.split(".").map(Number);
+  const hasRequestUtilities = major > 0 || minor >= 22;
+
   // Phase 1: the archive alone, with no dependencies installed at all. This
   // proves the optional-peer contract directly: the Cloudflare subpath is
   // self-contained and works without the AI SDK, while each other entry point
@@ -39,6 +45,23 @@ const db = { prepare: () => ({ all: async () => ({ results: [], success: true })
 assert.equal(requireD1({ DB: db }, "DB"), db);
 assert.throws(() => requireD1({}, "DB"), MissingBindingError);
 assert.equal(apiError(503, "DATABASE_UNAVAILABLE", "down").status, 503);
+// Check real exported behavior in the dependency-free archive, not workspace source.
+if (${hasRequestUtilities}) {
+  const { readBoundedJson, isSameOrigin } = await import("@tomny-dev/uzi/cloudflare");
+  const url = "https://example.test/api";
+  const post = (body, headers = {}) => new Request(url, { method: "POST", body, headers });
+  assert.deepEqual(await readBoundedJson(post('"é"'), { maxBytes: 4 }), { ok: true, value: "é" });
+  assert.deepEqual(await readBoundedJson(post('"é"', { "content-length": "1" }), { maxBytes: 3 }), { ok: false, reason: "payload_too_large" });
+  assert.deepEqual(await readBoundedJson(post(new Uint8Array([34, 255, 34])), { maxBytes: 4 }), { ok: false, reason: "invalid_json" });
+  assert.equal(isSameOrigin(post("{}", { origin: "https://example.test", "sec-fetch-site": "same-origin" })), true);
+  assert.equal(isSameOrigin(post("{}", { origin: "https://example.test", "sec-fetch-site": "cross-site" })), false);
+  assert.equal(isSameOrigin(post("{}", { origin: "https://other.test" })), false);
+  assert.equal(isSameOrigin(post("{}")), false);
+  assert.equal(isSameOrigin(post("{}"), { allowMissingOrigin: true }), true);
+  console.log("Bare archive request utilities passed: byte limits, UTF-8 and origin policy.");
+} else {
+  console.log("Request utilities not required before Uzi 0.22.0.");
+}
 // The UI entry requires only its React peers; the AI entry requires only the
 // optional AI SDK peer. Neither failure may affect the other subpaths.
 await assert.rejects(() => import("@tomny-dev/uzi"), error => {
