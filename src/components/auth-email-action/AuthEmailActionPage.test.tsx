@@ -40,4 +40,36 @@ describe("AuthEmailActionPage", () => {
     expect(screen.queryByText("internal details")).toBeNull();
     expect(screen.getByLabelText("Email").getAttribute("aria-invalid")).toBe("false");
   });
+  it("suppresses duplicate verification submits and allows a retry after failure", async () => {
+    let reject!: (reason: Error) => void;
+    const failure = new Error("private fixture details");
+    const onError = vi.fn();
+    const onSubmit = vi.fn()
+      .mockImplementationOnce(() => new Promise<void>((_resolve, fail) => { reject = fail; }))
+      .mockResolvedValueOnce(undefined);
+    render(<AuthEmailActionPage mode="verification" initialEmail="person@example.com" onSubmit={onSubmit} onError={onError} />);
+    const form = screen.getByRole("button", { name: "Send verification link" }).closest("form")!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(form.getAttribute("aria-busy")).toBe("true");
+    expect(screen.queryByRole("status")).toBeNull();
+    reject(failure);
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Unable to complete"));
+    expect(onError).toHaveBeenCalledWith(failure);
+    expect(screen.queryByText("private fixture details")).toBeNull();
+    fireEvent.submit(form);
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("If this email is eligible"));
+    expect(onSubmit).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not dispatch verification requests when disabled, even on direct form submission", () => {
+    const onSubmit = vi.fn();
+    render(<AuthEmailActionPage mode="verification" initialEmail="person@example.com" onSubmit={onSubmit} disabled />);
+    const button = screen.getByRole("button", { name: "Send verification link" }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    fireEvent.submit(button.closest("form")!);
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.queryByRole("status")).toBeNull();
+  });
 });
