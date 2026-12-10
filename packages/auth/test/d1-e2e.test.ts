@@ -169,6 +169,65 @@ describe("native Workers/D1 fixture (real workerd D1, real Better Auth)", () => 
     expect(newPassword.status).toBe(200);
   });
 
+  it("isolates session management by account and revokes only the selected sessions", async () => {
+    const signup = async (email: string) => {
+      const response = await post("/sign-up/email", {
+        email, password: "Testpassword123!", name: "Session fixture",
+      });
+      expect(response.status).toBe(200);
+      return response.headers.getSetCookie()[0].split(";")[0];
+    };
+    const signin = async (email: string) => {
+      const response = await post("/sign-in/email", { email, password: "Testpassword123!" });
+      expect(response.status).toBe(200);
+      return response.headers.getSetCookie()[0].split(";")[0];
+    };
+    const sessionFor = (cookie: string) =>
+      auth.getSession(new Request(BASE_URL + "/", { headers: { cookie } }));
+    const list = async (cookie: string) => {
+      const response = await auth.handler(
+        new Request(BASE_URL + "/api/auth/list-sessions", { headers: { cookie } }),
+      );
+      expect(response.status).toBe(200);
+      return await response.json() as Array<{ id: string; token: string }>;
+    };
+
+    const email = "session-owner@example.com";
+    const current = await signup(email);
+    const selected = await signin(email);
+    const remaining = await signin(email);
+    const unrelated = await signup("other-session-owner@example.com");
+    const ownerSessions = await list(current);
+    const otherSessions = await list(unrelated);
+    expect(ownerSessions).toHaveLength(3);
+    expect(otherSessions).toHaveLength(1);
+    expect(ownerSessions.some((session) => session.id === otherSessions[0].id)).toBe(false);
+
+    const selectedId = (await sessionFor(selected))?.session.id;
+    const target = ownerSessions.find((session) => session.id === selectedId);
+    expect(target?.token).toBeTruthy();
+
+    // A different authenticated account must never revoke the owner's session.
+    const crossAccount = await post("/revoke-session", { token: target!.token }, originHeaders({ cookie: unrelated }));
+    expect(crossAccount.status).toBeLessThan(500);
+    expect(await sessionFor(selected)).not.toBeNull();
+    expect(await list(current)).toHaveLength(3);
+
+    const revoked = await post("/revoke-session", { token: target!.token }, originHeaders({ cookie: current }));
+    expect(revoked.status).toBe(200);
+    expect(await sessionFor(selected)).toBeNull();
+    expect(await sessionFor(current)).not.toBeNull();
+    expect(await sessionFor(remaining)).not.toBeNull();
+    expect(await list(current)).toHaveLength(2);
+
+    const revokedOthers = await post("/revoke-other-sessions", {}, originHeaders({ cookie: current }));
+    expect(revokedOthers.status).toBe(200);
+    expect(await sessionFor(remaining)).toBeNull();
+    expect(await sessionFor(current)).not.toBeNull();
+    expect(await sessionFor(unrelated)).not.toBeNull();
+    expect(await list(current)).toHaveLength(1);
+  });
+
   it("rejects revoked and expired sessions stored in native D1", async () => {
     const signin = await post("/sign-in/email", {
       email: "d1user@example.com",
