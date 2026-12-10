@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 
 const workflow = readFileSync(".github/workflows/cloudflare-deploy.yml", "utf8");
 const qualityWorkflow = readFileSync(".github/workflows/cloudflare-quality.yml", "utf8");
@@ -287,6 +287,20 @@ try {
 
   // Execute the actual run blocks with an isolated PATH and a recording pnpm
   // stub. No Wrangler binary, network, or Cloudflare credentials are used.
+  // The Ubuntu workflows use empty Bash arrays under nounset (Bash >= 4.4).
+  // Resolve the supported shell from the developer's PATH before isolating it;
+  // macOS's system Bash 3.2 is not sufficient, and must not silently skip tests.
+  const bashProbe = spawnSync("bash", ["-c",
+    'if (( BASH_VERSINFO[0] > 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] >= 4) )); then printf "%s" "$BASH"; else exit 1; fi',
+  ], {
+    encoding: "utf8",
+    env: { PATH: process.env.PATH ?? "/usr/bin:/bin" },
+  });
+  assert.equal(bashProbe.status, 0,
+    "Offline Wrangler command sequencing requires Bash 4.4+ on PATH (install a newer Bash and put it first on PATH).");
+  const bashPath = bashProbe.stdout;
+  assert.ok(isAbsolute(bashPath), "Expected an absolute Bash executable path");
+
   const stubDir = mkdtempSync(join(fixtureDir, "stub-"));
   const commandLog = join(stubDir, "commands.jsonl");
   writeFileSync(join(stubDir, "pnpm"), `#!${process.execPath}\n` +
@@ -306,7 +320,7 @@ try {
     const script = lines.slice(0, end < 0 ? lines.length : end)
       .map(line => line.slice(10)).join("\n");
     writeFileSync(commandLog, "");
-    const result = spawnSync("/bin/bash", ["-c", script], {
+    const result = spawnSync(bashPath, ["-c", script], {
       cwd: fixtureDir, encoding: "utf8",
       env: {
         PATH: stubDir, COMMAND_LOG: commandLog, APP_DIRECTORY: appDir,
