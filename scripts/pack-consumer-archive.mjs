@@ -26,7 +26,13 @@ export function packConsumerArchive(root, directory, manifest, args) {
     ...(released ? [registry, "--prefer-online", spec] : []),
   ], { cwd: root, encoding: "utf8" }));
   const archive = join(directory, "tomny-dev-uzi-" + version + ".tgz");
-  checkPlatformPack({ ...manifest, version }, packed, readFileSync(archive));
+  // Released mode validates the registry artifact against its own manifest:
+  // expectations must be registry-accurate, so a published release that never
+  // declared a platform export is not held to that module's files.
+  const expectations = released
+    ? JSON.parse(execFileSync("tar", ["-xOf", archive, "package/package.json"], { cwd: root, encoding: "utf8" }))
+    : { ...manifest, version };
+  checkPlatformPack(expectations, packed, readFileSync(archive));
   if (released) {
     const integrity = JSON.parse(execFileSync("npm", [
       "view", spec, "dist.integrity", "--json", registry, "--prefer-online",

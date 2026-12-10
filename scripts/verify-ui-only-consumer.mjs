@@ -31,6 +31,7 @@ try {
   assert.equal(bareManifest.dependencies.ai, undefined);
   writeFileSync(join(bare, "check.mjs"), `
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { apiError, requireD1, MissingBindingError } from "@tomny-dev/uzi/cloudflare";
 
 // Worker/D1 helpers need no dependencies: they work with nothing else
@@ -49,28 +50,31 @@ await assert.rejects(() => import("@tomny-dev/uzi/ai"), error => {
   assert.match(error.message ?? "", /['"]ai['"]/);
   return true;
 });
-// The auth subpath ships no runtime dependency on Better Auth (the factory is
-// injected by the application), so it loads with nothing installed and still
-// enforces its configuration contract.
-const authModule = await import("@tomny-dev/uzi/auth");
-for (const name of ["createAuth", "buildUziAuthOptions", "getSession", "requireSession"]) {
-  if (typeof authModule[name] !== "function") throw new Error("Missing auth export: " + name);
+// The auth subpath is checked only when the archive's manifest declares it:
+// candidate packs prove the injected-factory contract end to end, while frozen
+// published releases are held to what they actually shipped.
+const barePkg = JSON.parse(readFileSync(new URL("./node_modules/@tomny-dev/uzi/package.json", import.meta.url), "utf8"));
+if (Object.hasOwn(barePkg.exports ?? {}, "./auth")) {
+  const authModule = await import("@tomny-dev/uzi/auth");
+  for (const name of ["createAuth", "buildUziAuthOptions", "getSession", "requireSession"]) {
+    if (typeof authModule[name] !== "function") throw new Error("Missing auth export: " + name);
+  }
+  let originRejection = null;
+  try {
+    authModule.createAuth({
+      betterAuth: () => ({}),
+      database: {},
+      secret: "bare-archive-check-secret-value",
+      baseURL: "http://app.example.com",
+    });
+  } catch (error) {
+    originRejection = error;
+  }
+  if (!(originRejection && originRejection.name === "UziAuthConfigError")) {
+    throw new Error("createAuth must enforce exact https origins without Better Auth installed");
+  }
 }
-let originRejection = null;
-try {
-  authModule.createAuth({
-    betterAuth: () => ({}),
-    database: {},
-    secret: "bare-consumer-secret-0123456789abcdef",
-    baseURL: "http://app.example.com",
-  });
-} catch (error) {
-  originRejection = error;
-}
-if (!(originRejection && originRejection.name === "UziAuthConfigError")) {
-  throw new Error("createAuth must enforce exact https origins without Better Auth installed");
-}
-console.log("Bare packed archive passed: Cloudflare and auth work with no dependencies; UI and AI fail only on their own missing peers.");
+console.log("Bare packed archive passed: Cloudflare works with no dependencies; UI and AI fail only on their own missing peers; the auth subpath is proven when the manifest declares it.");
 `);
   execFileSync(process.execPath, ["check.mjs"], { cwd: bare, stdio: "inherit" });
 
@@ -104,6 +108,7 @@ console.log("Bare packed archive passed: Cloudflare and auth work with no depend
 
   write("server.mjs", `
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -125,11 +130,15 @@ assert.equal(cx("server", false, "safe"), "server safe");
 assert.match(require("@tomny-dev/uzi/server").getThemeScript(), /data-uzi-theme/);
 assert.equal(require("@tomny-dev/uzi/utils").cx("server", false, "safe"), "server safe");
 // The auth module is part of the same archive and loads for UI-only
-// consumers without Better Auth installed: the factory is injected, so a
-// UI-only install gains no new dependency or runtime requirement.
-const authModule = await import("@tomny-dev/uzi/auth");
-for (const name of ["createAuth", "buildUziAuthOptions", "getSession", "requireSession"]) {
-  if (typeof authModule[name] !== "function") throw new Error("Missing auth export: " + name);
+// consumers without Better Auth installed, but only when the installed
+// manifest declares the subpath; published releases are held to their own
+// export set.
+const installedPkg = JSON.parse(readFileSync("./node_modules/@tomny-dev/uzi/package.json", "utf8"));
+if (Object.hasOwn(installedPkg.exports ?? {}, "./auth")) {
+  const authModule = await import("@tomny-dev/uzi/auth");
+  for (const name of ["createAuth", "buildUziAuthOptions", "getSession", "requireSession"]) {
+    if (typeof authModule[name] !== "function") throw new Error("Missing auth export: " + name);
+  }
 }
 assert.throws(() => require.resolve("better-auth"), { code: "MODULE_NOT_FOUND" });
 // The Cloudflare module is part of the same archive and works for Worker

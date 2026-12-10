@@ -72,7 +72,18 @@ test("released consumer verification rejects non-exact pins and unknown options 
 });
 
 test("consolidated candidate pack verifies manifest, integrity and public file boundary", () => {
-  const manifest = { name: "@tomny-dev/uzi", version: "0.21.0", private: false };
+  // Expectations follow the manifest's declared export set: a pack is held to
+  // every platform module its manifest exports, and to no module it lacks.
+  const manifest = {
+    name: "@tomny-dev/uzi",
+    version: "0.21.0",
+    private: false,
+    exports: {
+      ".": { types: "./dist/index.d.ts", import: "./dist/index.js", require: "./dist/index.cjs" },
+      "./cloudflare": { types: "./dist/cloudflare/index.d.ts", import: "./dist/cloudflare/index.js" },
+      "./ai": { types: "./dist/ai/index.d.ts", import: "./dist/ai/index.js" },
+    },
+  };
   const tarball = Buffer.from("synthetic archive fixture");
   const requiredFiles = [
     "package.json",
@@ -95,7 +106,7 @@ test("consolidated candidate pack verifies manifest, integrity and public file b
   for (const path of [".env", "src/index.ts", "dist/.env", "dist/index.test.js", "dist/../secret.js", "dist/cloudflare/index.test.js"]) {
     assert.throws(() => checkPlatformPack(manifest, { ...packed, files: [...packed.files, { path }] }, tarball));
   }
-  // Both platform modules must be present in the published archive.
+  // Declared platform modules must be present in the packed archive.
   for (const missing of ["dist/cloudflare/index.js", "dist/ai/index.d.ts"]) {
     assert.throws(() => checkPlatformPack(manifest, {
       ...packed, files: packed.files.filter(file => file.path !== missing),
@@ -103,4 +114,17 @@ test("consolidated candidate pack verifies manifest, integrity and public file b
   }
   assert.throws(() => checkPlatformPack(manifest, { ...packed, files: packed.files.slice(0, 3) }, tarball));
   assert.throws(() => checkPlatformPack(manifest, { ...packed, files: [...packed.files, packed.files[0]] }, tarball));
+
+  // A manifest that declares ./auth requires those files in the pack...
+  const withAuth = {
+    ...manifest,
+    exports: { ...manifest.exports, "./auth": { types: "./dist/auth/index.d.ts", import: "./dist/auth/index.js" } },
+  };
+  const authFiles = [...requiredFiles, "dist/auth/index.js", "dist/auth/index.d.ts"];
+  const authPacked = { ...packed, files: authFiles.map(path => ({ path })) };
+  assert.doesNotThrow(() => checkPlatformPack(withAuth, authPacked, tarball));
+  assert.throws(() => checkPlatformPack(withAuth, packed, tarball));
+  // ...while a registry-accurate older release without an auth export is not
+  // held to auth files (the published 0.22.0 legitimately ships without it).
+  assert.doesNotThrow(() => checkPlatformPack(manifest, packed, tarball));
 });
