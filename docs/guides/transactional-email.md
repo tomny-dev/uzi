@@ -31,8 +31,9 @@ const transport = createEmailTransport({
 const emailCallbacks = createAuthEmailCallbacks(transport, {
   branding: {
     appName: "Example", // escaped everywhere it renders; bounded
-    supportUrl: "https://example.com/support", // optional; validated like every link
+    supportUrl: "https://app.example.com/support", // optional; validated like every link
   },
+  trustedOrigins: ["https://app.example.com"], // exact production app origin
 });
 
 const auth = createAuth({
@@ -53,7 +54,7 @@ Every configuration surface is validated before any send:
 
 ```ts
 const emailCallbacks = createAuthEmailCallbacks(transport, {
-  branding: { appName: "Example", supportUrl: "https://example.com/support" },
+  branding: { appName: "Example", supportUrl: "https://app.example.com/support" },
   trustedOrigins: ["https://app.example.com"], // exact origins; port significant
   // allowInsecureLoopback: true, // development only; never in production
 });
