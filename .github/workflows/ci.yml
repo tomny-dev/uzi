@@ -189,6 +189,21 @@ jobs:
       - name: Validate independent packed auth consumer with pinned Better Auth
         run: node scripts/verify-auth-consumer.mjs
 
+      - name: Type check email integration
+        run: pnpm --filter @tomny-dev/email lint
+
+      - name: Test email integration
+        run: pnpm --filter @tomny-dev/email test
+
+      - name: Build email integration
+        run: pnpm --filter @tomny-dev/email build
+
+      - name: Smoke-test packaged email module with Node ESM
+        run: pnpm --filter @tomny-dev/email exec node --input-type=module -e "const p = await import('./dist/index.js'); if (typeof p.createUziEmailSender !== 'function' || typeof p.requireEmailBinding !== 'function' || typeof p.createVerificationEmailCallback !== 'function' || typeof p.createPasswordResetEmailCallback !== 'function' || typeof p.renderVerificationEmail !== 'function' || typeof p.renderPasswordResetEmail !== 'function' || typeof p.UziEmailConfigError !== 'function' || typeof p.MissingEmailBindingError !== 'function' || typeof p.UziEmailSendError !== 'function') process.exit(1)"
+
+      - name: Validate independent packed email consumer
+        run: node scripts/verify-email-consumer.mjs
+
       - name: Typecheck auth Next example
         run: pnpm --filter @tomny-dev/auth-next-example typecheck
 
