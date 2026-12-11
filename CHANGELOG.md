@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.0](https://github.com/tomny-dev/uzi/compare/uzi-v0.23.0...uzi-v0.24.0) (2026-12-11)
+
+
+### Features
+
+* **email:** add optional server-side transactional email delivery ([#178](https://github.com/tomny-dev/uzi/issues/178)) ([26b46d5](https://github.com/tomny-dev/uzi/commit/26b46d50ae2fcae4c032d5c8f863835bac37520c))
+
 ## [0.23.0](https://github.com/tomny-dev/uzi/compare/uzi-v0.22.0...uzi-v0.23.0) (2026-12-10)
 
 
