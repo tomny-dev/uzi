@@ -208,6 +208,27 @@ importers:
         specifier: ^5.0.3
         version: 5.0.3(@types/node@24.19.4)(jsdom@29.1.1)(vite@8.1.6)
 
+  packages/email:
+    devDependencies:
+      '@types/node':
+        specifier: ^24.10.1
+        version: 24.19.4
+      better-auth:
+        specifier: 1.7.30
+        version: 1.7.30(next@16.5.1)(react-dom@19.2.5)(react@19.2.5)(vitest@5.0.3)
+      esbuild:
+        specifier: 0.25.12
+        version: 0.25.12
+      miniflare:
+        specifier: 5.20261207.1
+        version: 5.20261207.1(@types/node@24.19.4)
+      typescript:
+        specifier: ^5.4.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.0.3
+        version: 5.0.3(@types/node@24.19.4)(jsdom@29.1.1)(vite@8.1.6)
+
 packages:
 
   /@adobe/css-tools@4.5.0:

@@ -42,6 +42,9 @@ const ai = await import("@tomny-dev/uzi/ai");
 // The auth subpath ships no runtime dependency on Better Auth: it loads with
 // the injected factory design and needs nothing installed.
 const auth = await import("@tomny-dev/uzi/auth");
+// The email subpath is server-only transactional delivery through an injected
+// binding: it likewise loads with nothing installed.
+const email = await import("@tomny-dev/uzi/email");
 for (const [name, value] of [
   ["requireD1", cloudflare.requireD1],
   ["apiError", cloudflare.apiError],
@@ -57,6 +60,13 @@ for (const [name, value] of [
   ["requireSession", auth.requireSession],
   ["UziAuthConfigError", auth.UziAuthConfigError],
   ["UziAuthRequiredError", auth.UziAuthRequiredError],
+  ["createEmailTransport", email.createEmailTransport],
+  ["isSendEmailBinding", email.isSendEmailBinding],
+  ["buildVerificationEmail", email.buildVerificationEmail],
+  ["buildPasswordResetEmail", email.buildPasswordResetEmail],
+  ["createAuthEmailCallbacks", email.createAuthEmailCallbacks],
+  ["UziEmailConfigError", email.UziEmailConfigError],
+  ["UziEmailDeliveryError", email.UziEmailDeliveryError],
 ]) {
   if (typeof value !== "function") throw new Error("Missing platform export: " + name);
 }

@@ -23,7 +23,7 @@ pnpm install --frozen-lockfile
 pnpm build
 ```
 
-`pnpm build` produces the UI, `/server`, `/utils`, `/cloudflare`, `/ai`, and TypeScript declarations. `pnpm dev` is a UI-only Vite watch build: it clears the root `dist/` when it starts and does not regenerate the other entry points or declarations. Use Storybook or the UI watch build for component-only work, but stop the watcher before running a full build. Do not run both against the same output directory.
+`pnpm build` produces the UI, `/server`, `/utils`, `/cloudflare`, `/ai`, `/email`, and TypeScript declarations. `pnpm dev` is a UI-only Vite watch build: it clears the root `dist/` when it starts and does not regenerate the other entry points or declarations. Use Storybook or the UI watch build for component-only work, but stop the watcher before running a full build. Do not run both against the same output directory.
 
 2. In the consumer app, point the dependency at the local repo:
 

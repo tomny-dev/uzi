@@ -9,3 +9,4 @@ storybook-static/
 examples/auth-next/.next/
 examples/auth-next/.open-next/
 examples/auth-next/auth.db
+packages/email/test/bundle-*/
