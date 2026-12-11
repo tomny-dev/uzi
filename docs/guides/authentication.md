@@ -4,7 +4,7 @@ Prefer the existing `AuthPage`, `AuthCard`, `AuthForm` and `AuthField` instead o
 
 Applications own provider configuration, API requests, session state, secure redirects, reset completion, credentials and authorization. Do not expose raw authentication exceptions to users. Recovery and verification endpoints must return indistinguishable responses for eligible and nonexistent accounts; neutral UI alone is not enumeration protection.
 
-Use an established authentication library, not a Uzi-owned password engine. The optional server-side integration is `@tomny-dev/uzi/auth`, built on a pinned, verified Better Auth install that the application injects; Uzi ships no runtime dependency on it, so UI-only consumers never install or load it and no mandatory peer dependency is introduced.
+Use an established authentication library, not a Uzi-owned password engine. The optional server-side integration is `@tomny-dev/uzi/auth`, built on a pinned, verified Better Auth install that the application injects; Uzi ships no runtime dependency on it, so UI-only consumers never install or load it and no mandatory peer dependency is introduced. Verification and password-reset emails are delivered by the optional server-side integration `@tomny-dev/uzi/email` through the native Cloudflare Email Sending binding; see [Transactional email delivery](transactional-email.md). Neither module changes your application's auth policy.
 
 ## Server-side integration: `@tomny-dev/uzi/auth`
 

@@ -83,6 +83,7 @@ it; deployments must be invoked explicitly from a downstream repository.
 - [Visual Hierarchy](docs/guides/visual-hierarchy.md) — Surface, typography, border, and toolbar conventions
 - [Form Patterns](docs/guides/form-patterns.md) — Input, Select, MultiSelect, and SegmentedToggle
 - [Authentication](docs/guides/authentication.md) — Provider and email authentication UI boundaries
+- [Transactional Email](docs/guides/transactional-email.md) — Optional server-side verification and recovery email via the native Cloudflare Email Sending binding
 - [AI Chat](docs/guides/ai-chat.md) — Streaming API contracts, scope authorization, and renderers
 - [SSR and Next.js](docs/ssr.md) — Server rendering, stylesheet imports, and server-safe exports
 

@@ -200,6 +200,21 @@ jobs:
       - name: Test auth Next example routes
         run: pnpm --filter @tomny-dev/auth-next-example test
 
+      - name: Type check email integration
+        run: pnpm --filter @tomny-dev/email lint
+
+      - name: Test email integration
+        run: pnpm --filter @tomny-dev/email test
+
+      - name: Build email integration
+        run: pnpm --filter @tomny-dev/email build
+
+      - name: Smoke-test packaged email module with Node ESM
+        run: pnpm --filter @tomny-dev/email exec node --input-type=module -e "const p = await import('./dist/index.js'); if (typeof p.createUziEmailSender !== 'function' || typeof p.requireSendEmailBinding !== 'function' || typeof p.renderVerificationEmail !== 'function' || typeof p.createVerificationEmailCallback !== 'function' || typeof p.UziEmailConfigError !== 'function' || typeof p.UziEmailDeliveryError !== 'function') process.exit(1)"
+
+      - name: Validate independent packed transactional-email consumer
+        run: node scripts/verify-email-consumer.mjs
+
       - name: Build Storybook
         run: pnpm build-storybook
 
