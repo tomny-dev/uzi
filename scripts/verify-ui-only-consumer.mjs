@@ -98,7 +98,24 @@ if (Object.hasOwn(barePkg.exports ?? {}, "./auth")) {
     throw new Error("createAuth must enforce exact https origins without Better Auth installed");
   }
 }
-console.log("Bare packed archive passed: Cloudflare works with no dependencies; UI and AI fail only on their own missing peers; the auth subpath is proven when the manifest declares it.");
+// The email subpath has the same no-dependency contract: it loads and
+// validates with nothing installed, no provider SDK and no Better Auth.
+if (Object.hasOwn(barePkg.exports ?? {}, "./email")) {
+  const emailModule = await import("@tomny-dev/uzi/email");
+  for (const name of ["createEmailTransport", "buildVerificationEmail", "buildPasswordResetEmail", "createAuthEmailCallbacks"]) {
+    if (typeof emailModule[name] !== "function") throw new Error("Missing email export: " + name);
+  }
+  let bindingRejection = null;
+  try {
+    emailModule.createEmailTransport({ binding: undefined, bindingName: "EMAIL", from: "noreply@example.com" });
+  } catch (error) {
+    bindingRejection = error;
+  }
+  if (!(bindingRejection && bindingRejection.name === "UziEmailConfigError")) {
+    throw new Error("createEmailTransport must fail closed on a missing binding with nothing installed");
+  }
+}
+console.log("Bare packed archive passed: Cloudflare works with no dependencies; UI and AI fail only on their own missing peers; the auth and email subpaths are proven when the manifest declares them.");
 `);
   execFileSync(process.execPath, ["check.mjs"], { cwd: bare, stdio: "inherit" });
 
