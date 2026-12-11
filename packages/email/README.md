@@ -43,7 +43,7 @@ Templates are also usable standalone: `buildVerificationEmail` and `buildPasswor
 - recipients, tokens, links and message bodies are never logged by this module
 - exactly one delivery attempt per send: no automatic retry, no silent duplicate send
 - shared sender/recipient validation, bounded subject and body inputs, and header-injection rejection
-- link URLs are validated as trusted (absolute https; loopback http only behind an explicit development opt-in) and are never echoed into error messages
+- link URLs are validated as trusted (absolute https; loopback http — never the unspecified `0.0.0.0` address — only behind an explicit development opt-in) and are never echoed into error messages; an optional `trustedOrigins` allowlist enforces exact application-owned origins (port significant) on every action and support link
 
 ## Boundaries
 

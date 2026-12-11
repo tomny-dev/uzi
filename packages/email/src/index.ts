@@ -49,8 +49,11 @@ export {
   type UziEmailTransport,
 } from "./transport.js";
 export {
+  parseTrustedEmailOrigin,
   parseTrustedEmailUrl,
+  type ParseTrustedEmailOriginOptions,
   type ParseTrustedEmailUrlOptions,
+  type TrustedEmailOrigin,
 } from "./links.js";
 export {
   buildPasswordResetEmail,

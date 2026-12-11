@@ -23,7 +23,11 @@ export function escapeHtml(value: string): string {
 export interface UziEmailBranding {
   /** Bounded, non-empty product name; escaped everywhere it is rendered. */
   appName: string;
-  /** Optional support link; must pass the same safe-URL validation. */
+  /**
+   * Optional support link; validated with the same trusted-URL rules as the
+   * action link, so the loopback opt-in and any configured trusted-origin
+   * allowlist apply to it as well.
+   */
   supportUrl?: string;
 }
 
@@ -48,7 +52,10 @@ interface TemplateContent {
   kind: "verification" | "password-reset";
 }
 
-function assertValidBranding(branding: UziEmailBranding): { appName: string; supportUrl?: string } {
+function assertValidBranding(
+  branding: UziEmailBranding,
+  options: ParseTrustedEmailUrlOptions,
+): { appName: string; supportUrl?: string } {
   const appName = typeof branding?.appName === "string" ? branding.appName.trim() : "";
   if (appName.length === 0) {
     throw new UziEmailConfigError("Email branding requires a non-empty app name");
@@ -62,9 +69,10 @@ function assertValidBranding(branding: UziEmailBranding): { appName: string; sup
   }
   const supportUrl = branding.supportUrl;
   if (supportUrl !== undefined && supportUrl !== "") {
-    // Validated eagerly so a bad support link fails at build time, and the
+    // Validated eagerly with the same options as every action link, so the
+    // loopback opt-in and any trusted-origin allowlist apply here too; the
     // normalized href is what gets embedded.
-    return { appName, supportUrl: parseTrustedEmailUrl(supportUrl).href };
+    return { appName, supportUrl: parseTrustedEmailUrl(supportUrl, options).href };
   }
   return { appName };
 }
@@ -118,7 +126,9 @@ function layout(input: {
 }
 
 function render(options: BuildEmailOptions, content: TemplateContent): UziEmailRendered {
-  const branding = assertValidBranding(options.branding);
+  // Branding links are validated with the exact same options as the action
+  // link: loopback opt-in and trusted-origin allowlist apply to both.
+  const branding = assertValidBranding(options.branding, options);
   const url = parseTrustedEmailUrl(options.url, options);
   if (typeof url.href !== "string" || url.href.length > MAX_URL_LENGTH) {
     throw new UziEmailConfigError(`Email link exceeds the ${MAX_URL_LENGTH} character bound`);
@@ -142,7 +152,9 @@ function render(options: BuildEmailOptions, content: TemplateContent): UziEmailR
       html: layout({
         subject,
         heading: `Verify your email address`,
-        intro: `Thanks for using ${app}. Confirm this address to activate your account.`,
+        // Auth-neutral copy: confirm the address without promising what
+        // verification unlocks; gating policy stays application-owned.
+        intro: `Thanks for using ${app}. Please confirm this email address.`,
         actionLabel: "Verify email address",
         url: url.href,
         footerNote: `If you did not create a ${app} account, you can ignore this message.`,

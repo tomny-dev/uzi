@@ -193,6 +193,48 @@ const standalone = buildVerificationEmail({
 assert.equal(standalone.subject, "Verify your Example email address");
 assert.equal(escapeHtml("<b>&</b>"), "&lt;b&gt;&amp;&lt;/b&gt;");
 
+// Optional trusted-origin allowlist: exact origins (port significant), and
+// a foreign HTTPS origin is rejected like any other unsafe link.
+assert.throws(
+  () =>
+    buildVerificationEmail({
+      branding: { appName: "Example" },
+      url: "https://evil.example.com/welcome?token=t",
+      trustedOrigins: ["https://app.example.com"],
+    }),
+  UziEmailConfigError,
+);
+const ported = buildVerificationEmail({
+  branding: { appName: "Example" },
+  url: "https://app.example.com:8443/welcome?token=t",
+  trustedOrigins: ["https://app.example.com:8443"],
+});
+assert.ok(ported.text.includes("https://app.example.com:8443/welcome?token=t"));
+assert.throws(
+  () =>
+    buildVerificationEmail({
+      branding: { appName: "Example" },
+      url: "https://app.example.com:9443/welcome?token=t",
+      trustedOrigins: ["https://app.example.com:8443"],
+    }),
+  UziEmailConfigError,
+);
+// The loopback opt-in applies to support links exactly as to action links.
+const supportLocal = buildVerificationEmail({
+  branding: { appName: "Example", supportUrl: "http://localhost:3000/support" },
+  url: "http://localhost:3000/welcome?token=t",
+  allowInsecureLoopback: true,
+});
+assert.ok(supportLocal.html.includes("http://localhost:3000/support"));
+assert.throws(
+  () =>
+    buildVerificationEmail({
+      branding: { appName: "Example", supportUrl: "http://localhost:3000/support" },
+      url: BASE_URL + "/welcome?token=t",
+    }),
+  UziEmailConfigError,
+);
+
 console.log("Packed email consumer passed end-to-end in a plain Node server context.");
 `,
   );

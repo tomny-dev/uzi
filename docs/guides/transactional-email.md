@@ -48,7 +48,18 @@ Every configuration surface is validated before any send:
 
 - the binding must exist and expose the structural `send` surface; otherwise `UziEmailConfigError` fails closed at transport construction
 - the sender must be a single bare validated address (no display name, brackets or lists); the same validation guards every recipient, subject and reply-to, plus bounded subject/body lengths and CR/LF rejection so no field can inject headers
-- link URLs must be absolute `https`; `http` is accepted only for loopback development hosts and only with the explicit `allowInsecureLoopback` opt-in. URLs carry single-use tokens, so a rejected URL is never echoed into an error message
+- link URLs must be absolute `https`; `http` is accepted only for loopback development hosts (the unspecified `0.0.0.0` address is not loopback) and only with the explicit `allowInsecureLoopback` opt-in. URLs carry single-use tokens, so a rejected URL is never echoed into an error message
+- optionally, configure `trustedOrigins`: an allowlist of exact application-owned origins. Entries are normalized (no paths, queries, fragments, credentials or wildcards) and every validated link — the action link and the branding support link alike — must point at one of them by exact origin match, port included; a foreign HTTPS origin is rejected like any other unsafe link. Without the allowlist, the https-only rule with the explicit loopback opt-in is the whole contract
+
+```ts
+const emailCallbacks = createAuthEmailCallbacks(transport, {
+  branding: { appName: "Example", supportUrl: "https://example.com/support" },
+  trustedOrigins: ["https://app.example.com"], // exact origins; port significant
+  // allowInsecureLoopback: true, // development only; never in production
+});
+```
+
+The support link follows the same rules as every action link: it is validated with the same options (loopback opt-in and configured allowlist included) and embedded normalized. Verification copy is auth-neutral — templates ask the recipient to confirm or verify the address and never promise what verification unlocks; whether a pending-unverified account may access surfaces stays an application policy decision.
 
 ## Failure semantics
 

@@ -98,6 +98,64 @@ describe("buildVerificationEmail", () => {
     });
     expect(renderedLocal.text).toContain(loopback);
   });
+
+  it("applies the loopback opt-in to the support link exactly as to action links", () => {
+    // Review regression: the support link used to be validated without the
+    // render options, so the opt-in silently did not apply to it.
+    const localBranding = { appName: "App", supportUrl: "http://localhost:3000/support" };
+    expect(() =>
+      buildVerificationEmail({ branding: localBranding, url: URL_VALUE }),
+    ).toThrow(/https/i);
+    const rendered = buildVerificationEmail({
+      branding: localBranding,
+      url: "http://localhost:3000/api/auth/verify-email?token=abc",
+      allowInsecureLoopback: true,
+    });
+    expect(rendered.html).toContain("http://localhost:3000/support");
+  });
+
+  it("enforces a configured trusted-origin allowlist on action and support links", () => {
+    const options = { trustedOrigins: ["https://app.example.com"] };
+    // A foreign HTTPS support origin is rejected even though it is https.
+    expect(() =>
+      buildVerificationEmail({
+        branding: { appName: "App", supportUrl: "https://support.evil.example.com" },
+        url: URL_VALUE,
+        ...options,
+      }),
+    ).toThrow(UziEmailConfigError);
+    // A foreign HTTPS action link is rejected too, without echoing the link.
+    const noSupport = { appName: "Example App" };
+    const error = (() => {
+      try {
+        buildVerificationEmail({
+          branding: noSupport,
+          url: "https://evil.example.com/verify?token=abc",
+          ...options,
+        });
+        return null;
+      } catch (caught) {
+        return caught;
+      }
+    })();
+    expect(error).toBeInstanceOf(UziEmailConfigError);
+    expect((error as Error).message).not.toContain("evil.example.com");
+    expect((error as Error).message).not.toContain("token=abc");
+    // The configured origin itself renders.
+    const rendered = buildVerificationEmail({
+      branding: noSupport,
+      url: URL_VALUE,
+      ...options,
+    });
+    expect(rendered.text).toContain(URL_VALUE);
+  });
+
+  it("keeps verification copy auth-neutral: confirm the address, never promise activation", () => {
+    const combined = `${rendered.subject}\n${rendered.text}\n${rendered.html}`.toLowerCase();
+    expect(combined).not.toContain("activate");
+    expect(combined).not.toContain("activation");
+    expect(combined).toContain("confirm");
+  });
 });
 
 describe("buildPasswordResetEmail", () => {

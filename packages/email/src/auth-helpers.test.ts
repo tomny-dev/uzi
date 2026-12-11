@@ -110,3 +110,57 @@ describe("Better Auth email callback helpers", () => {
     expect(transport.sent).toHaveLength(0);
   });
 });
+
+describe("trusted-origin contract in auth callbacks", () => {
+  const allowlist = { trustedOrigins: ["https://app.example.com"] };
+
+  it("rejects a cross-origin callback URL before any send", async () => {
+    const transport = createRecordingTransport();
+    const sendVerificationEmail = createVerificationEmailSender(transport, {
+      branding: BRANDING,
+      ...allowlist,
+    });
+    await expect(
+      sendVerificationEmail({
+        user: { email: "user@example.com" },
+        url: "https://evil.example.com/api/auth/verify-email?token=abc123",
+      }),
+    ).rejects.toBeInstanceOf(UziEmailConfigError);
+    expect(transport.sent).toHaveLength(0);
+  });
+
+  it("accepts an exact configured origin including a non-default port", async () => {
+    const transport = createRecordingTransport();
+    const ported = { trustedOrigins: ["https://app.example.com:8443"] };
+    const sendVerificationEmail = createVerificationEmailSender(transport, {
+      branding: BRANDING,
+      ...ported,
+    });
+    await expect(
+      sendVerificationEmail({
+        user: { email: "user@example.com" },
+        url: "https://app.example.com:9443/api/auth/verify-email?token=abc123",
+      }),
+    ).rejects.toBeInstanceOf(UziEmailConfigError);
+    await sendVerificationEmail({
+      user: { email: "user@example.com" },
+      url: "https://app.example.com:8443/api/auth/verify-email?token=abc123",
+    });
+    expect(transport.sent).toHaveLength(1);
+  });
+
+  it("requires the explicit loopback opt-in for local callback URLs", async () => {
+    const transport = createRecordingTransport();
+    const sendResetPassword = createPasswordResetEmailSender(transport, { branding: BRANDING });
+    const loopback = "http://localhost:3000/api/auth/reset-password?token=abc123";
+    await expect(
+      sendResetPassword({ user: { email: "user@example.com" }, url: loopback }),
+    ).rejects.toBeInstanceOf(UziEmailConfigError);
+    const optedIn = createPasswordResetEmailSender(transport, {
+      branding: BRANDING,
+      allowInsecureLoopback: true,
+    });
+    await optedIn({ user: { email: "user@example.com" }, url: loopback });
+    expect(transport.sent).toHaveLength(1);
+  });
+});
