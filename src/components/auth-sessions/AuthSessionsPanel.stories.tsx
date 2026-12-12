@@ -60,8 +60,18 @@ export const NarrowLongMetadata: Story = {
       <AuthSessionsPanel
         sessions={[
           {
-            ...sessions[0],
-            deviceLabel: undefined,
+            id: "narrow-derived",
+            createdAt: "2026-12-01T09:30:00.000Z",
+            expiresAt: "2026-12-15T09:30:00.000Z",
+            userAgent:
+              "Mozilla/5.0 (Linux; Android 14; Synthetic Tablet) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Mobile Safari/537.36 ExampleBrowser/987654.0",
+            ipAddress: "2001:0db8:1234:5678:90ab:cdef:0123:4567",
+            current: true,
+          },
+          {
+            id: "narrow-unknown",
+            createdAt: "2026-11-20T14:00:00.000Z",
+            expiresAt: "2026-12-14T14:00:00.000Z",
             userAgent: "Mozilla/5.0 (Example Mobile) AppleWebKit/537.36 ExampleBrowser/123.0.0.0",
             ipAddress: "2001:0db8:1234:5678:90ab:cdef:0123:4567",
           },
@@ -69,5 +79,55 @@ export const NarrowLongMetadata: Story = {
         onRevoke={fakeRevoke}
       />
     </div>
+  ),
+};
+
+/** Concise fallback labels for common browsers when no device label is supplied. */
+export const FallbackLabels: Story = {
+  render: () => (
+    <AuthSessionsPanel
+      sessions={[
+        {
+          id: "android",
+          createdAt: "2026-12-01T09:30:00.000Z",
+          expiresAt: "2026-12-15T09:30:00.000Z",
+          userAgent:
+            "Mozilla/5.0 (Linux; Android 14; Synthetic Tablet) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Mobile Safari/537.36",
+          ipAddress: "203.0.113.10",
+          current: true,
+        },
+        {
+          id: "ios",
+          createdAt: "2026-11-28T18:20:00.000Z",
+          expiresAt: "2026-12-12T18:20:00.000Z",
+          userAgent:
+            "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+          ipAddress: "203.0.113.11",
+        },
+        {
+          id: "edge",
+          createdAt: "2026-11-20T14:00:00.000Z",
+          expiresAt: "2026-12-14T14:00:00.000Z",
+          userAgent:
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36 Edg/123.0.0.0",
+          ipAddress: "203.0.113.12",
+        },
+        {
+          id: "firefox",
+          createdAt: "2026-11-15T08:00:00.000Z",
+          expiresAt: "2026-12-09T08:00:00.000Z",
+          userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:123.0) Gecko/20100101 Firefox/123.0",
+          ipAddress: "203.0.113.13",
+        },
+        {
+          id: "unknown",
+          createdAt: "2026-11-10T12:00:00.000Z",
+          expiresAt: "2026-12-04T12:00:00.000Z",
+          userAgent: "unrecognized-synthetic-agent",
+        },
+      ]}
+      onRevoke={fakeRevoke}
+      onRevokeOthers={fakeRevoke}
+    />
   ),
 };
