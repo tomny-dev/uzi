@@ -37,15 +37,27 @@ const sessions: AuthSessionSummary[] = [
 ];
 
 describe("AuthSessionsPanel", () => {
-  it("renders sessions with deterministic dates and machine-readable time elements", () => {
+  it("renders sessions with deterministic explicit-UTC dates and machine-readable time elements", () => {
     render(<AuthSessionsPanel sessions={sessions} onRevoke={vi.fn()} />);
     expect(screen.getByRole("region", { name: "Active sessions" })).toBeInTheDocument();
     expect(screen.getByText("Chrome on macOS")).toBeInTheDocument();
     expect(screen.getByText("Current")).toBeInTheDocument();
     const times = screen.getAllByRole("time");
     expect(times[0]).toHaveAttribute("datetime", "2026-12-01T09:30:00.000Z");
-    expect(times[0]).toHaveTextContent("2026-12-01 09:30");
+    expect(times[0]).toHaveTextContent("Dec 1, 2026 09:30 UTC");
+    expect(times[1]).toHaveTextContent("Dec 15, 2026 09:30 UTC");
     expect(screen.getByText("203.0.113.7")).toBeInTheDocument();
+  });
+
+  it("passes unparsable dates through unchanged", () => {
+    render(
+      <AuthSessionsPanel
+        sessions={[{ id: "s3", createdAt: "not-a-date", expiresAt: "not-a-date" }]}
+      />,
+    );
+    const times = screen.getAllByRole("time");
+    expect(times[0]).toHaveTextContent("not-a-date");
+    expect(times[1]).toHaveTextContent("not-a-date");
   });
 
   it("falls back to the user agent and an unknown-device label", () => {

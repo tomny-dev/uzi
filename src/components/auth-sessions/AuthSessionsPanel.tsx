@@ -45,9 +45,26 @@ function toIso(value: string | Date): string {
   return value instanceof Date ? value.toISOString() : value;
 }
 
-/** Deterministic, locale-independent rendering; <time> keeps the machine-readable value. */
+const MONTH_LABELS = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+] as const;
+
+/**
+ * Deterministic, locale-independent rendering with an explicit UTC timezone
+ * label so consumers never have to guess which zone a bare timestamp uses;
+ * <time> keeps the machine-readable value. Unparsable values pass through
+ * unchanged.
+ */
 function formatSessionDate(value: string): string {
-  return value.slice(0, 16).replace("T", " ");
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  const month = MONTH_LABELS[date.getUTCMonth()];
+  const day = date.getUTCDate();
+  const year = date.getUTCFullYear();
+  const hours = String(date.getUTCHours()).padStart(2, "0");
+  const minutes = String(date.getUTCMinutes()).padStart(2, "0");
+  return `${month} ${day}, ${year} ${hours}:${minutes} UTC`;
 }
 
 /**
