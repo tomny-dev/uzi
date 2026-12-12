@@ -52,3 +52,22 @@ export const Disabled: Story = {
     <AuthSessionsPanel sessions={sessions} onRevoke={fakeRevoke} disabled />
   ),
 };
+
+/** Long unbroken metadata must stay inside the card at mobile widths. */
+export const NarrowLongMetadata: Story = {
+  render: () => (
+    <div style={{ width: 280, maxWidth: "100%" }}>
+      <AuthSessionsPanel
+        sessions={[
+          {
+            ...sessions[0],
+            deviceLabel: undefined,
+            userAgent: "Mozilla/5.0 (Example Mobile) AppleWebKit/537.36 ExampleBrowser/123.0.0.0",
+            ipAddress: "2001:0db8:1234:5678:90ab:cdef:0123:4567",
+          },
+        ]}
+        onRevoke={fakeRevoke}
+      />
+    </div>
+  ),
+};
