@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import * as React from "react";
+import { renderToString } from "react-dom/server";
 import { AuthSessionsPanel, type AuthSessionSummary } from "./AuthSessionsPanel";
 
 vi.mock("./auth-sessions.module.css", () => ({
@@ -31,46 +32,124 @@ const sessions: AuthSessionSummary[] = [
     id: "s2",
     createdAt: "2026-12-02T14:00:00.000Z",
     expiresAt: "2026-12-16T14:00:00.000Z",
-    userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X)",
+    userAgent:
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
     ipAddress: "198.51.100.4",
   },
 ];
 
 describe("AuthSessionsPanel", () => {
-  it("renders sessions with deterministic explicit-UTC dates and machine-readable time elements", () => {
+  it("renders sessions with machine-readable times", () => {
     render(<AuthSessionsPanel sessions={sessions} onRevoke={vi.fn()} />);
     expect(screen.getByRole("region", { name: "Active sessions" })).toBeInTheDocument();
     expect(screen.getByText("Chrome on macOS")).toBeInTheDocument();
     expect(screen.getByText("Current")).toBeInTheDocument();
     const times = screen.getAllByRole("time");
     expect(times[0]).toHaveAttribute("datetime", "2026-12-01T09:30:00.000Z");
-    expect(times[0]).toHaveTextContent("Dec 1, 2026 09:30 UTC");
-    expect(times[1]).toHaveTextContent("Dec 15, 2026 09:30 UTC");
     expect(screen.getByText("203.0.113.7")).toBeInTheDocument();
   });
 
-  it("passes unparsable dates through unchanged", () => {
-    render(
-      <AuthSessionsPanel
-        sessions={[{ id: "s3", createdAt: "not-a-date", expiresAt: "not-a-date" }]}
-      />,
+  it("server-renders offset timestamps in UTC and leaves zone-less timestamps unchanged", () => {
+    const createdAt = "2026-12-01T00:30:00+05:00";
+    const expiresAt = "2026-12-15T09:30:00";
+    const html = renderToString(
+      <AuthSessionsPanel sessions={[{ id: "offset", createdAt, expiresAt }]} />,
     );
-    const times = screen.getAllByRole("time");
-    expect(times[0]).toHaveTextContent("not-a-date");
-    expect(times[1]).toHaveTextContent("not-a-date");
+    expect(html).toContain(`<time dateTime="${createdAt}">Nov 30, 2026 19:30 UTC</time>`);
+    expect(html).toContain(`<time dateTime="${expiresAt}">${expiresAt}</time>`);
   });
 
-  it("falls back to the user agent and an unknown-device label", () => {
+  it("derives a concise heading and keeps the raw user agent as optional detail", () => {
     render(<AuthSessionsPanel sessions={sessions} />);
+    // The second row omits deviceLabel: the heading is the derived label and
+    // the raw string stays available as secondary detail, never the heading.
+    expect(screen.getByText("Safari on iOS")).toBeInTheDocument();
     expect(
-      screen.getByText("Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X)"),
+      screen.getByText(
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+      ),
     ).toBeInTheDocument();
+  });
+
+  it("shows the unknown-device label without raw metadata rows", () => {
     render(
       <AuthSessionsPanel
         sessions={[{ id: "s3", createdAt: new Date("2026-12-03T00:00:00.000Z"), expiresAt: "2026-12-17T00:00:00.000Z" }]}
       />,
     );
     expect(screen.getByText("Unknown device")).toBeInTheDocument();
+    expect(screen.queryByText("User agent")).not.toBeInTheDocument();
+  });
+
+  it("omits the raw user agent when the application supplies a device label", () => {
+    render(
+      <AuthSessionsPanel
+        sessions={[{
+          id: "labeled",
+          createdAt: "2026-12-01T09:30:00.000Z",
+          expiresAt: "2026-12-15T09:30:00.000Z",
+          deviceLabel: "Edge on Windows",
+          userAgent:
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36 Edg/123.0.0.0",
+        }]}
+      />,
+    );
+    expect(screen.getByText("Edge on Windows")).toBeInTheDocument();
+    expect(screen.queryByText(/Edg\/123/)).not.toBeInTheDocument();
+    expect(screen.queryByText("User agent")).not.toBeInTheDocument();
+  });
+
+  it("upgrades the display to the local timezone formatter after mount", () => {
+    const createdAt = "2026-12-01T09:30:00-05:00";
+    const expiresAt = "2026-12-15T09:30:00";
+    const spy = vi
+      .spyOn(Intl, "DateTimeFormat")
+      .mockImplementation(function () {
+        return {
+          format: (date: Date) => `LOCAL(${date.toISOString()})`,
+        } as unknown as Intl.DateTimeFormat;
+      });
+    try {
+      render(<AuthSessionsPanel sessions={[{ id: "local-time", createdAt, expiresAt }]} />);
+    } finally {
+      spy.mockRestore();
+    }
+    const times = screen.getAllByRole("time");
+    expect(times[0]).toHaveAttribute("datetime", createdAt);
+    expect(times[0]).toHaveTextContent("LOCAL(2026-12-01T14:30:00.000Z)");
+    expect(times[1]).toHaveAttribute("datetime", expiresAt);
+    expect(times[1].textContent).toBe(expiresAt);
+  });
+
+  it("keeps deterministic UTC rendering when the local timezone is unavailable", () => {
+    const spy = vi
+      .spyOn(Intl, "DateTimeFormat")
+      .mockImplementation(function () {
+        throw new Error("timezone unavailable");
+      });
+    try {
+      render(<AuthSessionsPanel sessions={[sessions[0]]} />);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(screen.getByText("Dec 1, 2026 09:30 UTC")).toBeInTheDocument();
+  });
+
+  it("renders invalid timestamps as their raw value without crashing", () => {
+    render(
+      <AuthSessionsPanel
+        sessions={[{
+          id: "invalid-date",
+          createdAt: "not-a-date",
+          expiresAt: "",
+          deviceLabel: "Synthetic device",
+        }]}
+      />,
+    );
+    const times = screen.getAllByRole("time");
+    expect(times[0]).toHaveAttribute("datetime", "not-a-date");
+    expect(times[0].textContent).toBe("not-a-date");
+    expect(times[1].textContent).toBe("");
   });
 
   it("shows an empty state without session rows", () => {
