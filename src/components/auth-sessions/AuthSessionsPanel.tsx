@@ -5,6 +5,7 @@ import { Alert } from "../alert/Alert";
 import { Button } from "../button/Button";
 import { Pill } from "../pill/Pill";
 import { cx } from "../../utils/cx";
+import { formatSessionTimestamp, hasDeviceLabel, sessionHeading } from "./session-metadata";
 import styles from "./auth-sessions.module.css";
 
 /** One session row as reported by your authentication provider. */
@@ -45,9 +46,30 @@ function toIso(value: string | Date): string {
   return value instanceof Date ? value.toISOString() : value;
 }
 
-/** Deterministic, locale-independent rendering; <time> keeps the machine-readable value. */
-function formatSessionDate(value: string): string {
-  return value.slice(0, 16).replace("T", " ");
+/**
+ * Deterministic UTC rendering until mount, then the viewer's own timezone
+ * with a short timezone name. The effect-only upgrade keeps the initial
+ * render SSR-safe; failures fall back to the deterministic rendering.
+ */
+function useLocalTimeZoneFormatter(): Intl.DateTimeFormat | null {
+  const [formatter, setFormatter] = React.useState<Intl.DateTimeFormat | null>(null);
+  React.useEffect(() => {
+    try {
+      setFormatter(
+        new Intl.DateTimeFormat(undefined, {
+          year: "numeric",
+          month: "short",
+          day: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+          timeZoneName: "short",
+        }),
+      );
+    } catch {
+      setFormatter(null);
+    }
+  }, []);
+  return formatter;
 }
 
 /**
@@ -72,6 +94,7 @@ export function AuthSessionsPanel({
   const [pendingOthers, setPendingOthers] = React.useState(false);
   const [requestError, setRequestError] = React.useState("");
   const busy = React.useRef(false);
+  const localTimeZone = useLocalTimeZoneFormatter();
 
   const revoke = async (sessionId: string) => {
     if (busy.current || disabled || !onRevoke) return;
@@ -118,11 +141,14 @@ export function AuthSessionsPanel({
             const created = toIso(session.createdAt);
             const expires = toIso(session.expiresAt);
             const rowPending = pendingId === session.id;
+            // Raw user-agent text stays optional detail for apps that do not
+            // supply a device label; the heading is always the concise label.
+            const showRawUserAgent = !hasDeviceLabel(session.deviceLabel) && Boolean(session.userAgent);
             return (
               <li key={session.id} className={styles.row} aria-busy={rowPending || undefined}>
                 <div className={styles.rowMain}>
                   <span className={styles.device}>
-                    {session.deviceLabel ?? session.userAgent ?? "Unknown device"}
+                    {sessionHeading(session.deviceLabel, session.userAgent)}
                   </span>
                   {session.current && (
                     <Pill tone="info" size="sm">
@@ -134,19 +160,25 @@ export function AuthSessionsPanel({
                   <div>
                     <dt>Signed in</dt>
                     <dd>
-                      <time dateTime={created}>{formatSessionDate(created)}</time>
+                      <time dateTime={created}>{formatSessionTimestamp(created, localTimeZone)}</time>
                     </dd>
                   </div>
                   <div>
                     <dt>Expires</dt>
                     <dd>
-                      <time dateTime={expires}>{formatSessionDate(expires)}</time>
+                      <time dateTime={expires}>{formatSessionTimestamp(expires, localTimeZone)}</time>
                     </dd>
                   </div>
                   {session.ipAddress && (
                     <div>
                       <dt>IP address</dt>
                       <dd>{session.ipAddress}</dd>
+                    </div>
+                  )}
+                  {showRawUserAgent && (
+                    <div>
+                      <dt>User agent</dt>
+                      <dd>{session.userAgent}</dd>
                     </div>
                   )}
                 </dl>
