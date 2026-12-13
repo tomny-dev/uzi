@@ -158,6 +158,29 @@ describe("AuthSessionsPanel", () => {
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
   });
 
+  it("keeps other sessions and revocation usable when a row has an invalid Date", async () => {
+    const onRevoke = vi.fn();
+    render(
+      <AuthSessionsPanel
+        sessions={[
+          { ...sessions[0], createdAt: new Date(NaN) },
+          { ...sessions[1], createdAt: new Date(sessions[1].createdAt) },
+        ]}
+        onRevoke={onRevoke}
+      />,
+    );
+
+    const times = screen.getAllByRole("time");
+    expect(times[0]).toBeEmptyDOMElement();
+    expect(times[2]).toHaveAttribute("datetime", "2026-12-02T14:00:00.000Z");
+    expect(screen.getByText("Safari on iOS")).toBeInTheDocument();
+    const revoke = screen.getAllByRole("button", { name: "Revoke" })[1];
+    expect(revoke).toBeEnabled();
+    fireEvent.click(revoke);
+    expect(onRevoke).toHaveBeenCalledWith("s2");
+    await waitFor(() => expect(revoke).toBeEnabled());
+  });
+
   it("calls onRevoke with the session id and shows a pending state", async () => {
     const onRevoke = vi.fn();
     let resolveRevoke: (() => void) | undefined;
