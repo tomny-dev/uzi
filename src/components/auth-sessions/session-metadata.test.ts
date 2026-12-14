@@ -91,7 +91,9 @@ describe("formatSessionTimestamp", () => {
   const iso = "2026-12-01T09:30:00.000Z";
 
   it("renders deterministic UTC with a clear timezone when no local formatter exists", () => {
-    expect(formatSessionTimestamp(iso, null)).toBe("2026-12-01 09:30 UTC");
+    expect(formatSessionTimestamp(iso, null)).toBe("Dec 1, 2026 09:30 UTC");
+    expect(formatSessionTimestamp("2026-12-01T09:30:00+05:00", null)).toBe("Dec 1, 2026 04:30 UTC");
+    expect(formatSessionTimestamp("2026-12-01T09:30:00-05:00", null)).toBe("Dec 1, 2026 14:30 UTC");
   });
 
   it("uses the supplied local formatter with a timezone name", () => {
@@ -109,11 +111,11 @@ describe("formatSessionTimestamp", () => {
       hour: "numeric",
       minute: "2-digit",
       timeZoneName: "short",
-      timeZone: "UTC",
+      timeZone: "America/New_York",
     });
     const rendered = formatSessionTimestamp(iso, formatter);
     expect(rendered).toMatch(/Dec 1, 2026/);
-    expect(rendered).not.toBe("2026-12-01 09:30 UTC");
+    expect(rendered).toMatch(/4:30\s*AM EST$/);
   });
 
   it("falls back to deterministic rendering when the formatter fails", () => {
@@ -122,11 +124,12 @@ describe("formatSessionTimestamp", () => {
         throw new Error("unavailable");
       },
     } as unknown as Intl.DateTimeFormat;
-    expect(formatSessionTimestamp(iso, throwing)).toBe("2026-12-01 09:30 UTC");
+    expect(formatSessionTimestamp(iso, throwing)).toBe("Dec 1, 2026 09:30 UTC");
   });
 
   it("returns the raw value for invalid dates instead of crashing", () => {
     expect(formatSessionTimestamp("not-a-date", null)).toBe("not-a-date");
+    expect(formatSessionTimestamp("2026-13-01T09:30:00Z", null)).toBe("2026-13-01T09:30:00Z");
     expect(formatSessionTimestamp("", null)).toBe("");
     const formatter = new Intl.DateTimeFormat("en-US", { timeZone: "UTC" });
     expect(formatSessionTimestamp("not-a-date", formatter)).toBe("not-a-date");

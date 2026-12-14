@@ -43,7 +43,8 @@ export interface AuthSessionsPanelProps {
 }
 
 function toIso(value: string | Date): string {
-  return value instanceof Date ? value.toISOString() : value;
+  if (!(value instanceof Date)) return value;
+  return Number.isNaN(value.getTime()) ? "" : value.toISOString();
 }
 
 /**

@@ -44,18 +44,25 @@ export function sessionHeading(
   return describeUserAgent(userAgent) || "Unknown device";
 }
 
+const ZONED_ISO_TIMESTAMP = /^(?:\d{4}|[+-]\d{6})-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i;
+const MONTH_LABELS = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+] as const;
+
 /**
  * Display timestamp for a <time> element. The machine-readable ISO value
  * belongs on the element's dateTime attribute; this renders a clear
  * timezone: deterministic UTC until a local formatter is available
  * (SSR-safe initial rendering), then the viewer's own timezone. Invalid
- * values fall back to the raw string instead of crashing or printing
- * "Invalid Date".
+ * values and date strings without an explicit timezone stay unchanged.
  */
 export function formatSessionTimestamp(
   iso: string,
   localFormatter: Intl.DateTimeFormat | null,
 ): string {
+  // Parsing a zone-less date-time would silently use the host's timezone.
+  if (!ZONED_ISO_TIMESTAMP.test(iso)) return iso;
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   if (localFormatter) {
@@ -65,5 +72,10 @@ export function formatSessionTimestamp(
       // Deterministic rendering below stays safe when formatting fails.
     }
   }
-  return `${iso.slice(0, 16).replace("T", " ")} UTC`;
+  const month = MONTH_LABELS[date.getUTCMonth()];
+  const day = date.getUTCDate();
+  const year = date.getUTCFullYear();
+  const hours = String(date.getUTCHours()).padStart(2, "0");
+  const minutes = String(date.getUTCMinutes()).padStart(2, "0");
+  return `${month} ${day}, ${year} ${hours}:${minutes} UTC`;
 }

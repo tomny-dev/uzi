@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import * as React from "react";
+import { renderToString } from "react-dom/server";
 import { AuthSessionsPanel, type AuthSessionSummary } from "./AuthSessionsPanel";
 
 vi.mock("./auth-sessions.module.css", () => ({
@@ -38,17 +39,24 @@ const sessions: AuthSessionSummary[] = [
 ];
 
 describe("AuthSessionsPanel", () => {
-  it("renders sessions with machine-readable times and a timezone-aware display", () => {
+  it("renders sessions with machine-readable times", () => {
     render(<AuthSessionsPanel sessions={sessions} onRevoke={vi.fn()} />);
     expect(screen.getByRole("region", { name: "Active sessions" })).toBeInTheDocument();
     expect(screen.getByText("Chrome on macOS")).toBeInTheDocument();
     expect(screen.getByText("Current")).toBeInTheDocument();
     const times = screen.getAllByRole("time");
     expect(times[0]).toHaveAttribute("datetime", "2026-12-01T09:30:00.000Z");
-    // After mount the display upgrades to the viewer's timezone; the
-    // machine-readable attribute keeps the full ISO value.
-    expect(times[0].textContent).not.toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC$/);
     expect(screen.getByText("203.0.113.7")).toBeInTheDocument();
+  });
+
+  it("server-renders offset timestamps in UTC and leaves zone-less timestamps unchanged", () => {
+    const createdAt = "2026-12-01T00:30:00+05:00";
+    const expiresAt = "2026-12-15T09:30:00";
+    const html = renderToString(
+      <AuthSessionsPanel sessions={[{ id: "offset", createdAt, expiresAt }]} />,
+    );
+    expect(html).toContain(`<time dateTime="${createdAt}">Nov 30, 2026 19:30 UTC</time>`);
+    expect(html).toContain(`<time dateTime="${expiresAt}">${expiresAt}</time>`);
   });
 
   it("derives a concise heading and keeps the raw user agent as optional detail", () => {
@@ -92,6 +100,8 @@ describe("AuthSessionsPanel", () => {
   });
 
   it("upgrades the display to the local timezone formatter after mount", () => {
+    const createdAt = "2026-12-01T09:30:00-05:00";
+    const expiresAt = "2026-12-15T09:30:00";
     const spy = vi
       .spyOn(Intl, "DateTimeFormat")
       .mockImplementation(function () {
@@ -100,11 +110,15 @@ describe("AuthSessionsPanel", () => {
         } as unknown as Intl.DateTimeFormat;
       });
     try {
-      render(<AuthSessionsPanel sessions={[sessions[0]]} />);
+      render(<AuthSessionsPanel sessions={[{ id: "local-time", createdAt, expiresAt }]} />);
     } finally {
       spy.mockRestore();
     }
-    expect(screen.getByText("LOCAL(2026-12-01T09:30:00.000Z)")).toBeInTheDocument();
+    const times = screen.getAllByRole("time");
+    expect(times[0]).toHaveAttribute("datetime", createdAt);
+    expect(times[0]).toHaveTextContent("LOCAL(2026-12-01T14:30:00.000Z)");
+    expect(times[1]).toHaveAttribute("datetime", expiresAt);
+    expect(times[1].textContent).toBe(expiresAt);
   });
 
   it("keeps deterministic UTC rendering when the local timezone is unavailable", () => {
@@ -118,7 +132,7 @@ describe("AuthSessionsPanel", () => {
     } finally {
       spy.mockRestore();
     }
-    expect(screen.getByText("2026-12-01 09:30 UTC")).toBeInTheDocument();
+    expect(screen.getByText("Dec 1, 2026 09:30 UTC")).toBeInTheDocument();
   });
 
   it("renders invalid timestamps as their raw value without crashing", () => {
@@ -142,6 +156,29 @@ describe("AuthSessionsPanel", () => {
     render(<AuthSessionsPanel sessions={[]} emptyMessage="No devices." />);
     expect(screen.getByText("No devices.")).toBeInTheDocument();
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
+  });
+
+  it("keeps other sessions and revocation usable when a row has an invalid Date", async () => {
+    const onRevoke = vi.fn();
+    render(
+      <AuthSessionsPanel
+        sessions={[
+          { ...sessions[0], createdAt: new Date(NaN) },
+          { ...sessions[1], createdAt: new Date(sessions[1].createdAt) },
+        ]}
+        onRevoke={onRevoke}
+      />,
+    );
+
+    const times = screen.getAllByRole("time");
+    expect(times[0]).toBeEmptyDOMElement();
+    expect(times[2]).toHaveAttribute("datetime", "2026-12-02T14:00:00.000Z");
+    expect(screen.getByText("Safari on iOS")).toBeInTheDocument();
+    const revoke = screen.getAllByRole("button", { name: "Revoke" })[1];
+    expect(revoke).toBeEnabled();
+    fireEvent.click(revoke);
+    expect(onRevoke).toHaveBeenCalledWith("s2");
+    await waitFor(() => expect(revoke).toBeEnabled());
   });
 
   it("calls onRevoke with the session id and shows a pending state", async () => {
