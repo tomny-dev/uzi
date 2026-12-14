@@ -72,16 +72,22 @@ Version changes follow the single Uzi release process for the consolidated surfa
 
 ### Published-package acceptance
 
-After an owner-approved stable release, use the read-only **Released consumer acceptance** workflow with the exact version (not a dist-tag or a range). It runs on a GitHub-hosted runner without deployment credentials, downloads the actual registry archive, verifies its SHA-512 against registry metadata, and runs independent consumer fixtures. The standalone starter is installed from its exact registry dependency with a frozen consumer lockfile and uses only loopback Worker/D1 resources. UI/SSR and AI fixtures install the downloaded archive; no local package build is substituted.
+After an owner-approved stable release, use the read-only **Released consumer acceptance** workflow with the exact version (not a dist-tag or a range). It runs on a GitHub-hosted runner without deployment credentials, downloads the actual registry archive, verifies its SHA-512 against registry metadata, and runs independent consumer fixtures. The standalone starter is installed from its exact registry dependency with a frozen consumer lockfile and uses only loopback Worker/D1 resources. UI/SSR, AI, auth and email fixtures install the downloaded archive for versions supporting those subpaths; no local package build is substituted. Auth is required from 0.23.0 and email from 0.24.0; missing expected exports are failures, not reasons to skip a fixture.
 
-For local reproduction on Linux with Node 24 and pnpm:
+For local reproduction of the current workflow default on Linux with Node 24 and pnpm:
 
 ```bash
+export WRANGLER_SEND_METRICS=false
 pnpm install --frozen-lockfile
-node scripts/verify-cloudflare-starter-consumer.mjs --released 0.22.0
-node scripts/verify-ui-only-consumer.mjs --released 0.22.0
-node scripts/verify-ai-consumer.mjs --released 0.22.0
+node --test scripts/check-consumer-release.mjs
+node scripts/verify-cloudflare-starter-consumer.mjs --released 0.25.0
+node scripts/verify-ui-only-consumer.mjs --released 0.25.0
+node scripts/verify-ai-consumer.mjs --released 0.25.0
+node scripts/verify-auth-consumer.mjs --released 0.25.0
+node scripts/verify-email-consumer.mjs --released 0.25.0
 ```
+
+For a historical exact-version override, use the same version in every command and omit only fixtures for subpaths not yet introduced (for example, omit auth and email for 0.22.0). The email fixture uses simulated binding sends; it does not send real email or prove provider delivery.
 
 Record the version, registry integrity and actual results. This is separate from candidate CI, remote deployment and downstream workflow adoption.
 
