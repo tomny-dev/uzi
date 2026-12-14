@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.25.0](https://github.com/tomny-dev/uzi/compare/uzi-v0.24.0...uzi-v0.25.0) (2026-12-14)
+
+
+### Features
+
+* **auth:** concise session device labels, timezone timestamps and narrow metadata fix ([#181](https://github.com/tomny-dev/uzi/issues/181)) ([015bdb4](https://github.com/tomny-dev/uzi/commit/015bdb44ebb0b86ba2835ef31da07e643c38198e))
+
+
+### Bug Fixes
+
+* **auth:** show an explicit timezone on session dates ([#183](https://github.com/tomny-dev/uzi/issues/183)) ([716b912](https://github.com/tomny-dev/uzi/commit/716b912b71705fc4755687ed90c8f184fc2b6078))
+
 ## [0.24.0](https://github.com/tomny-dev/uzi/compare/uzi-v0.23.0...uzi-v0.24.0) (2026-12-11)
 
 
