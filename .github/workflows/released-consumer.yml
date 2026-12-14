@@ -19,7 +19,7 @@ on:
         description: Exact published Uzi version
         required: true
         type: string
-        default: '0.22.0'
+        default: '0.25.0'
 
 permissions:
   contents: read
@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
-      UZI_VERSION: ${{ inputs.uzi_version || '0.22.0' }}
+      UZI_VERSION: ${{ inputs.uzi_version || '0.25.0' }}
       WRANGLER_SEND_METRICS: 'false'
     steps:
       - uses: actions/checkout@v4
@@ -41,9 +41,19 @@ jobs:
           node-version: '24.x'
           cache: pnpm
       - name: Validate exact version selector
+        id: release
         run: |
           node --test scripts/check-consumer-release.mjs
-          node --input-type=module -e 'import { parseConsumerRelease } from "./scripts/pack-consumer-archive.mjs"; parseConsumerRelease(["--released", process.env.UZI_VERSION]);'
+          node --input-type=module <<'NODE'
+          import { appendFileSync } from "node:fs";
+          import { parseConsumerRelease } from "./scripts/pack-consumer-archive.mjs";
+          const version = parseConsumerRelease(["--released", process.env.UZI_VERSION]);
+          const [major, minor] = version.split(".").map(Number);
+          // Auth first shipped in 0.23.0, email in 0.24.0.
+          // Require these tests for newer releases even if an export is missing.
+          appendFileSync(process.env.GITHUB_OUTPUT,
+            `auth=${major > 0 || minor >= 23}\nemail=${major > 0 || minor >= 24}\n`);
+          NODE
       - name: Install fixture tooling
         run: pnpm install --frozen-lockfile
       - name: Verify standalone registry install and local Worker/D1
@@ -52,3 +62,9 @@ jobs:
         run: node scripts/verify-ui-only-consumer.mjs --released "$UZI_VERSION"
       - name: Verify registry archive AI consumer
         run: node scripts/verify-ai-consumer.mjs --released "$UZI_VERSION"
+      - name: Verify registry archive auth consumer
+        if: steps.release.outputs.auth == 'true'
+        run: node scripts/verify-auth-consumer.mjs --released "$UZI_VERSION"
+      - name: Verify registry archive email consumer
+        if: steps.release.outputs.email == 'true'
+        run: node scripts/verify-email-consumer.mjs --released "$UZI_VERSION"
