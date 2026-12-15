@@ -11,6 +11,7 @@ on:
         type: string
         required: true
       database_binding:
+        description: The single D1 binding in the selected Wrangler configuration
         type: string
         required: true
       environment_name:
@@ -232,6 +233,11 @@ jobs:
           }
           const effectiveName = selected ? selected.name : config.name;
           const environmentDatabases = selected ? (selected.d1_databases ?? []) : (config.d1_databases ?? []);
+          // The protected environment supplies exactly one expected D1 identity.
+          // Refuse other bindings rather than deploy a Worker with unchecked databases.
+          if (!Array.isArray(environmentDatabases) || environmentDatabases.length !== 1) {
+            throw Error("Reusable deployment requires exactly one D1 binding in the selected configuration");
+          }
           const placeholder = (value) => typeof value === "string" && /replace|placeholder|changeme/i.test(value);
           if (process.env.DEPLOY_ENVIRONMENT === 'uzi-demo') {
             const demoName = /^uzi-demo-[a-z0-9]+(?:-[a-z0-9]+)*$/;
