@@ -145,6 +145,42 @@ try {
     EXPECTED_DATABASE_ID: "22222222-2222-4222-8222-222222222222",
     WRANGLER_ENVIRONMENT: "dev",
   };
+  // The single expected D1 identity cannot authorize another binding in the
+  // deployed Worker, even if the migration target itself is correct.
+  const devDatabase = {
+    binding: "DB", database_name: "app-db-dev",
+    database_id: "22222222-2222-4222-8222-222222222222",
+  };
+  const extraDatabase = {
+    binding: "OTHER_DB", database_name: "app-db-other",
+    database_id: "44444444-4444-4444-8444-444444444444",
+  };
+  const multiple = {
+    name: "app-worker-dev",
+    d1_databases: [devDatabase, extraDatabase],
+  };
+  writeFileSync(join(fixtureDir, "fixture-multiple-d1.jsonc"), JSON.stringify({
+    ...multiple,
+    env: { dev: multiple, single: { ...multiple, d1_databases: [devDatabase] } },
+  }));
+  for (const environment of ["", "dev"]) {
+    const result = validate({
+      ...production,
+      WRANGLER_CONFIG: "fixture-multiple-d1.jsonc",
+      WRANGLER_ENVIRONMENT: environment,
+    });
+    behaviorCases += 1;
+    assert.notEqual(result.status, 0, "unchecked additional D1 binding must be rejected");
+    assert.match(result.stderr, /requires exactly one D1 binding/);
+  }
+  const isolatedSingle = validate({
+    ...production,
+    WRANGLER_CONFIG: "fixture-multiple-d1.jsonc",
+    WRANGLER_ENVIRONMENT: "single",
+  });
+  behaviorCases += 1;
+  assert.equal(isolatedSingle.status, 0, isolatedSingle.stderr || isolatedSingle.stdout);
+
   const selected = validate(production);
   behaviorCases += 1;
   assert.equal(selected.status, 0, selected.stderr || selected.stdout);
