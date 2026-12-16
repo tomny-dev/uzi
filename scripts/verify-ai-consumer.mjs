@@ -7,6 +7,7 @@ import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assistantUiPins } from "./assistant-ui-pins.mjs";
 import { packConsumerArchive } from "./pack-consumer-archive.mjs";
+import { runPnpmInstall } from "./run-pnpm-install.mjs";
 
 const root = realpathSync(fileURLToPath(new URL("../", import.meta.url)));
 const manifestAt = dir => JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
@@ -42,7 +43,7 @@ try {
   run("pnpm", ["install", "--lockfile-only", "--ignore-scripts"]);
   const lock = readFileSync(join(consumer, "pnpm-lock.yaml"), "utf8");
   assert.doesNotMatch(lock, /(?:workspace:|link:)/);
-  run("pnpm", ["install", "--frozen-lockfile"]);
+  await runPnpmInstall(["install", "--frozen-lockfile"], consumer);
   assert.equal(readFileSync(join(consumer, "pnpm-lock.yaml"), "utf8"), lock);
   const installed = realpathSync(join(consumer, "node_modules", ui.name));
   const installedRelative = relative(consumer, installed);

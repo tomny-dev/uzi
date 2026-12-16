@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assistantUiPins } from "./assistant-ui-pins.mjs";
 import { packConsumerArchive } from "./pack-consumer-archive.mjs";
+import { runPnpmInstall } from "./run-pnpm-install.mjs";
 
 const root = realpathSync(fileURLToPath(new URL("../", import.meta.url)));
 const manifestAt = (dir) => JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
@@ -44,7 +45,7 @@ try {
   assert.doesNotMatch(lock, /(?:workspace:|link:)/);
   assert.doesNotMatch(lock, /@tomny-dev\/(?:cloudflare|ai|auth|email)(?:['":@/]|$)/m);
   assert.doesNotMatch(lock, /better-auth/);
-  run("pnpm", ["install", "--frozen-lockfile"]);
+  await runPnpmInstall(["install", "--frozen-lockfile"], consumer);
 
   // Representative SSR/server compatibility: a plain Node process with no
   // DOM and no document, exercising the full delivery, validation and

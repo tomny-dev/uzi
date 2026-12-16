@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertStandaloneLockfile } from "./consumer-lockfile.mjs";
+import { runPnpmInstall } from "./run-pnpm-install.mjs";
 
 const args = process.argv.slice(2);
 const exactVersion = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
@@ -100,7 +101,7 @@ try {
   run("pnpm", ["install", "--lockfile-only", "--ignore-scripts", ...registry], app);
   const lock = readFileSync(join(app, "pnpm-lock.yaml"), "utf8");
   assertStandaloneLockfile(lock, released);
-  run("pnpm", ["install", "--frozen-lockfile", ...registry], app);
+  await runPnpmInstall(["install", "--frozen-lockfile"], app, registry);
   assert.equal(readFileSync(join(app, "pnpm-lock.yaml"), "utf8"), lock);
   for (const pkg of packages) {
     const installed = realpathSync(join(app, "node_modules", pkg.name));
