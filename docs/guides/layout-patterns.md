@@ -118,7 +118,7 @@ function TopBarThemeToggle() {
 
 ## Route Transitions (`closeSidebarOnChangeKey`)
 
-On mobile, the sidebar stays open until the user taps the backdrop or scrolls. For single-page apps that change routes programmatically, use `closeSidebarOnChangeKey` to auto-close the sidebar when the route changes:
+On mobile, scrolling inside the sidebar keeps it open. Tapping the backdrop or scrolling outside the sidebar dismisses it. For single-page apps that change routes programmatically, use `closeSidebarOnChangeKey` to auto-close the sidebar when the route changes:
 
 ```tsx
 "use client";

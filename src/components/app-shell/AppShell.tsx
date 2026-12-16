@@ -124,6 +124,12 @@ export function AppShell({
     const mainElement = mainRef.current;
     const closeSidebar = () => setSidebarOpen(false);
 
+    const onTouchMove = (event: TouchEvent) => {
+      const sidebar = sidebarRef.current;
+      if (sidebar && event.composedPath().includes(sidebar)) return;
+      closeSidebar();
+    };
+
     const onPointerDown = (e: PointerEvent) => {
       const target = e.target as Node | null;
       if (!target) return;
@@ -136,7 +142,7 @@ export function AppShell({
       document.addEventListener("pointerdown", onPointerDown);
       window.addEventListener("scroll", closeSidebar, { passive: true });
       mainElement?.addEventListener("scroll", closeSidebar, { passive: true });
-      document.addEventListener("touchmove", closeSidebar, { passive: true });
+      document.addEventListener("touchmove", onTouchMove, { passive: true });
     }, 10);
 
     return () => {
@@ -144,7 +150,7 @@ export function AppShell({
       document.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("scroll", closeSidebar);
       mainElement?.removeEventListener("scroll", closeSidebar);
-      document.removeEventListener("touchmove", closeSidebar);
+      document.removeEventListener("touchmove", onTouchMove);
     };
   }, [sidebarOpen, isDesktop]);
 
