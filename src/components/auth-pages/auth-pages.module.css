@@ -194,23 +194,25 @@
 
 .forgotLink {
   font-size: 0.875rem;
-  color: var(--primary);
-  text-decoration: none;
   font-weight: 500;
+  color: var(--uzi-link, var(--foreground));
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .forgotLink:hover {
-  text-decoration: underline;
+  color: var(--uzi-link-hover, var(--foreground));
 }
 
 .checkboxLink {
-  color: var(--primary);
-  text-decoration: none;
   font-weight: 500;
+  color: var(--uzi-link, var(--foreground));
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .checkboxLink:hover {
-  text-decoration: underline;
+  color: var(--uzi-link-hover, var(--foreground));
 }
 
 /* ── Submit button ── */
@@ -279,13 +281,14 @@
 }
 
 .authFooter a {
-  color: var(--primary);
-  text-decoration: none;
   font-weight: 500;
+  color: var(--uzi-link, var(--foreground));
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .authFooter a:hover {
-  text-decoration: underline;
+  color: var(--uzi-link-hover, var(--foreground));
 }
 
 /* ── Sent state ── */
@@ -308,11 +311,12 @@
 
 .backLink {
   font-size: 0.875rem;
-  color: var(--primary);
-  text-decoration: none;
   font-weight: 500;
+  color: var(--uzi-link, var(--foreground));
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .backLink:hover {
-  text-decoration: underline;
+  color: var(--uzi-link-hover, var(--foreground));
 }
