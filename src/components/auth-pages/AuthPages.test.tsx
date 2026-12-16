@@ -6,6 +6,7 @@ import { SignInPage, SignUpPage, ForgotPasswordPage, ResetPasswordPage } from ".
 
 vi.mock("./auth-pages.module.css", () => ({
   default: {
+    authLayoutEmbedded: "uzi-authLayoutEmbedded",
     authLayout: "uzi-authLayout",
     authCard: "uzi-authCard",
     authBrand: "uzi-authBrand",
@@ -548,3 +549,13 @@ describe("ResetPasswordPage", () => {
   });
 
 });
+
+it.each([SignInPage, SignUpPage, ForgotPasswordPage, ResetPasswordPage])(
+  "%s only delegates viewport sizing in embedded mode",
+  (Page) => {
+    const { container, rerender } = render(<Page title="Account" />);
+    expect(container.firstChild).not.toHaveClass("uzi-authLayoutEmbedded");
+    rerender(<Page title="Account" layout="embedded" className="host" />);
+    expect(container.firstChild).toHaveClass("uzi-authLayout", "uzi-authLayoutEmbedded", "host");
+  },
+);

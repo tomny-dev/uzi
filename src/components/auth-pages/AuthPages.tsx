@@ -147,6 +147,8 @@ interface BaseAuthPageProps {
   loading?: boolean;
   /** Optional brand/logo element */
   brand?: React.ReactNode;
+  /** Let the host supply the viewport, background and outer spacing. */
+  layout?: "fullscreen" | "embedded";
   /** Extra class for the outer wrapper */
   className?: string;
 }
@@ -172,6 +174,7 @@ export function SignInPage({
   onSubmit,
   loading = false,
   brand,
+  layout = "fullscreen",
   className,
   emailPlaceholder = "Email address",
   passwordPlaceholder = "Password",
@@ -208,7 +211,7 @@ export function SignInPage({
   const shownPasswordError = submitted ? errors.password : undefined;
 
   return (
-    <div className={cx(styles.authLayout, className)}>
+    <div className={cx(styles.authLayout, layout === "embedded" && styles.authLayoutEmbedded, className)}>
       <div className={styles.authCard}>
         {brand && <div className={styles.authBrand}>{brand}</div>}
         <div className={styles.authHeader}>
@@ -297,6 +300,7 @@ export function SignUpPage({
   onSubmit,
   loading = false,
   brand,
+  layout = "fullscreen",
   className,
   emailPlaceholder = "Email address",
   passwordPlaceholder = "Password",
@@ -340,7 +344,7 @@ export function SignUpPage({
   const shownConfirmError = submitted ? errors.confirmPassword : undefined;
 
   return (
-    <div className={cx(styles.authLayout, className)}>
+    <div className={cx(styles.authLayout, layout === "embedded" && styles.authLayoutEmbedded, className)}>
       <div className={styles.authCard}>
         {brand && <div className={styles.authBrand}>{brand}</div>}
         <div className={styles.authHeader}>
@@ -460,6 +464,7 @@ export function ForgotPasswordPage({
   onError,
   loading = false,
   brand,
+  layout = "fullscreen",
   className,
   emailPlaceholder = "Email address",
   buttonText = "Send reset link",
@@ -501,7 +506,7 @@ export function ForgotPasswordPage({
   };
 
   return (
-    <div className={cx(styles.authLayout, className)}>
+    <div className={cx(styles.authLayout, layout === "embedded" && styles.authLayoutEmbedded, className)}>
       <div className={styles.authCard}>
         {brand && <div className={styles.authBrand}>{brand}</div>}
         <div className={styles.authHeader}>
@@ -602,6 +607,7 @@ export function ResetPasswordPage({
   onSubmit,
   loading = false,
   brand,
+  layout = "fullscreen",
   className,
   token,
   invalidTokenMessage = "This reset link is invalid or has expired. Request a new link to continue.",
@@ -676,7 +682,7 @@ export function ResetPasswordPage({
   const confirmId = id + "-confirm";
 
   return (
-    <div className={cx(styles.authLayout, className)}>
+    <div className={cx(styles.authLayout, layout === "embedded" && styles.authLayoutEmbedded, className)}>
       <div className={styles.authCard}>
         {brand && <div className={styles.authBrand}>{brand}</div>}
         <div className={styles.authHeader}>

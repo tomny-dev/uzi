@@ -1,5 +1,7 @@
 # Authentication UI and integration
 
+Auth cards and pages default to `layout="fullscreen"`. Inside a page shell, use `layout="embedded"` on `AuthCard`, `AuthPage`, `AuthEmailActionPage`, `SignInPage`, `SignUpPage`, `ForgotPasswordPage` or `ResetPasswordPage`. The host controls height, background and outer padding; the card stays centered horizontally and caps at 400px. Embedded layouts no longer reserve 70dvh.
+
 Prefer the existing `AuthPage`, `AuthCard`, `AuthForm` and `AuthField` instead of introducing another sign-in template. `AuthPage.providers` invokes application-owned OAuth callbacks; `notice` displays application-owned verification status. `AuthEmailActionPage` supports verification resend and password recovery request UI with a neutral confirmation only after the callback completes successfully.
 
 Applications own provider configuration, API requests, session state, secure redirects, reset completion, credentials and authorization. Do not expose raw authentication exceptions to users. Recovery and verification endpoints must return indistinguishable responses for eligible and nonexistent accounts; neutral UI alone is not enumeration protection.
