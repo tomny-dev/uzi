@@ -161,6 +161,14 @@ body {
   --surface-topbar: color-mix(in srgb, var(--background, #0b1224) 85%, transparent);
 }
 
+/* Text links need contrast against the surface, not a button foreground. */
+:root,
+[data-uzi-theme],
+[data-uzi-accent] {
+  --uzi-link: color-mix(in srgb, var(--primary) 45%, var(--foreground));
+  --uzi-link-hover: color-mix(in srgb, var(--primary) 25%, var(--foreground));
+}
+
 :root,
 :root[data-uzi-accent="blue"],
 [data-uzi-accent="blue"] {

@@ -48,3 +48,7 @@ Applications still own everything: all schemas and migrations stay app-owned (ge
 ## Reset completion
 
 Render `ResetPasswordPage` on the app-owned reset route. The application reads the single-use, expiring recovery token from its own URL and passes it in; the component shows a neutral invalid-or-expired message with no form when the token is missing, so recovery endpoints and UI never distinguish eligible from nonexistent accounts. Pass the app's password length policy (`minPasswordLength`, `passwordMaxLength`), disable while checking eligibility, and provide `onSubmit({ token, password })` that resolves only after the server confirms the reset (without a handler, submission is disabled); reject on failure to surface the sanitized retry alert (the raw error goes to `onError`, never to users). Keep the reset token out of unrelated props, persistent storage, logs and analytics; the component preserves submitted password characters exactly and never trims. The app enforces policy server-side, revokes sessions according to its policy, and chooses safe sign-in/recovery navigation via the footer or back link. Remount the form when switching reset transactions. A success message is not proof of an authenticated session. UI-only consumers do not need an auth library.
+
+## Link contrast
+
+Auth links use the theme tokens `--uzi-link` and `--uzi-link-hover`, independently of button fills. When overriding these tokens, check both states against the card background at 4.5:1 or higher.

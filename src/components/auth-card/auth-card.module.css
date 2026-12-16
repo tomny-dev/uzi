@@ -76,11 +76,12 @@
 }
 
 .authFooter a {
-  color: var(--primary);
-  text-decoration: none;
   font-weight: 500;
+  color: var(--uzi-link, var(--foreground));
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .authFooter a:hover {
-  text-decoration: underline;
+  color: var(--uzi-link-hover, var(--foreground));
 }
