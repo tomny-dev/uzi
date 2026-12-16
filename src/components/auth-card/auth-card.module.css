@@ -8,9 +8,15 @@
   background: var(--background);
 }
 
-.authLayoutEmbedded { min-height: min(70dvh, 720px); background: transparent; }
+.authLayoutEmbedded {
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+}
 
 .authCard {
+  min-width: 0;
+  overflow-wrap: anywhere;
   width: 100%;
   max-width: 400px;
   border-radius: var(--ts-card-radius, 12px);
