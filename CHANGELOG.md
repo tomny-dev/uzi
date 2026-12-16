@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.26.0](https://github.com/tomny-dev/uzi/compare/uzi-v0.25.0...uzi-v0.26.0) (2026-12-16)
+
+
+### Features
+
+* **auth:** support content-sized embedded layouts across auth pages ([#188](https://github.com/tomny-dev/uzi/issues/188)) ([520fd25](https://github.com/tomny-dev/uzi/commit/520fd2585fd16c714fc6df6567836d365f412fbc))
+
+
+### Bug Fixes
+
+* **auth:** improve link contrast across themes and accents ([#189](https://github.com/tomny-dev/uzi/issues/189)) ([6e1490a](https://github.com/tomny-dev/uzi/commit/6e1490a65afeb5a5043f423b0ed3f2aa6570b41a))
+
 ## [0.25.0](https://github.com/tomny-dev/uzi/compare/uzi-v0.24.0...uzi-v0.25.0) (2026-12-14)
 
 
