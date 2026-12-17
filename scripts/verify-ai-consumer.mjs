@@ -13,7 +13,6 @@ const root = realpathSync(fileURLToPath(new URL("../", import.meta.url)));
 const manifestAt = dir => JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
 const ui = manifestAt(root);
 const consumer = mkdtempSync(join(tmpdir(), "uzi-ai-consumer-"));
-const run = (command, args) => execFileSync(command, args, { cwd: consumer, stdio: "inherit" });
 const write = (file, contents) => writeFileSync(join(consumer, file), contents);
 
 try {
@@ -40,7 +39,7 @@ try {
       typescript: ui.devDependencies.typescript,
     },
   }, null, 2) + "\n");
-  run("pnpm", ["install", "--lockfile-only", "--ignore-scripts"]);
+  await runPnpmInstall(["install", "--lockfile-only", "--ignore-scripts"], consumer);
   const lock = readFileSync(join(consumer, "pnpm-lock.yaml"), "utf8");
   assert.doesNotMatch(lock, /(?:workspace:|link:)/);
   await runPnpmInstall(["install", "--frozen-lockfile"], consumer);

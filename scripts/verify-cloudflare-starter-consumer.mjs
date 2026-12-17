@@ -98,7 +98,7 @@ try {
     writeFileSync(join(app, "package.json"), JSON.stringify(manifest, null, 2) + "\n");
   }
   const registry = released ? ["--registry=https://registry.npmjs.org"] : [];
-  run("pnpm", ["install", "--lockfile-only", "--ignore-scripts", ...registry], app);
+  await runPnpmInstall(["install", "--lockfile-only", "--ignore-scripts"], app, registry);
   const lock = readFileSync(join(app, "pnpm-lock.yaml"), "utf8");
   assertStandaloneLockfile(lock, released);
   await runPnpmInstall(["install", "--frozen-lockfile"], app, registry);

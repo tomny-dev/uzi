@@ -42,7 +42,7 @@ try {
       2,
     ) + "\n",
   );
-  run("pnpm", ["install", "--lockfile-only", "--ignore-scripts"]);
+  await runPnpmInstall(["install", "--lockfile-only", "--ignore-scripts"], consumer);
   const lock = readFileSync(join(consumer, "pnpm-lock.yaml"), "utf8");
   assert.doesNotMatch(lock, /(?:workspace:|link:)/);
   assert.doesNotMatch(lock, /@tomny-dev\/(?:cloudflare|ai|auth)(?:['":@/]|$)/m);
