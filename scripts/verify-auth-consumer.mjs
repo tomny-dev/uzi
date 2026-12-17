@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assistantUiPins } from "./assistant-ui-pins.mjs";
 import { packConsumerArchive } from "./pack-consumer-archive.mjs";
+import { runPnpmInstall } from "./run-pnpm-install.mjs";
 
 // The verified Better Auth version the module is pinned and tested against.
 const BETTER_AUTH_VERSION = "1.7.30";
@@ -41,11 +42,11 @@ try {
       2,
     ) + "\n",
   );
-  run("pnpm", ["install", "--lockfile-only", "--ignore-scripts"]);
+  await runPnpmInstall(["install", "--lockfile-only", "--ignore-scripts"], consumer);
   const lock = readFileSync(join(consumer, "pnpm-lock.yaml"), "utf8");
   assert.doesNotMatch(lock, /(?:workspace:|link:)/);
   assert.doesNotMatch(lock, /@tomny-dev\/(?:cloudflare|ai|auth)(?:['":@/]|$)/m);
-  run("pnpm", ["install", "--frozen-lockfile"]);
+  await runPnpmInstall(["install", "--frozen-lockfile"], consumer);
   assert.equal(
     manifestAt(join(consumer, "node_modules", "better-auth")).version,
     BETTER_AUTH_VERSION,
