@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SpeedDial } from './SpeedDial';
 
@@ -29,5 +29,30 @@ describe('SpeedDial', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('hides on downward scroll and returns on reversal, at the end or after idle', () => {
+    vi.useFakeTimers();
+    try {
+      const target = document.createElement('div');
+      Object.defineProperties(target, { scrollHeight: { value: 800 }, clientHeight: { value: 400 } });
+      render(<SpeedDial label="Actions" closeLabel="Close" scrollTarget={{ current: target }}
+        actions={[{ id: 'help', label: 'Help', icon: '?', onSelect: vi.fn() }]} />);
+      const trigger = screen.getByRole('button', { name: 'Actions' });
+      const scroll = (scrollTop: number) => fireEvent.scroll(target, { target: { scrollTop } });
+      scroll(100);
+      expect(trigger.dataset.hidden).toBe('true');
+      scroll(80);
+      expect(trigger.dataset.hidden).toBeUndefined();
+      scroll(400);
+      expect(trigger.dataset.hidden).toBeUndefined();
+      scroll(200);
+      scroll(220);
+      expect(trigger.dataset.hidden).toBe('true');
+      act(() => { vi.advanceTimersByTime(1000); });
+      expect(trigger.dataset.hidden).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
