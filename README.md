@@ -53,6 +53,17 @@ For installation variants and a longer walkthrough, see [Getting Started](docs/g
 
 These are representative exports, not an exhaustive API reference. Use the guides below for configuration and composition examples.
 
+## Mobile quick actions
+
+Use `SpeedDial` for a small set of related shortcuts on narrow screens. Keep
+`FloatingActionStack` for direct access on larger screens. Render one at a time.
+Pass a localized `label`, `closeLabel` and ordered `actions` with a stable
+`id`, `label`, `icon`, `onSelect` and optional positive `count`. The final action
+sits closest to the launcher. Set `badgeActionId` to mirror its count, and pass
+`scrollTarget` (a scroll container ref) for temporary hiding on downward scroll.
+The fixed launcher respects safe areas. Allow the last control in the page to
+scroll above it. The dialog handles focus, Escape and outside dismissal.
+
 ## AI harness workspace
 
 `packages/ai` is a private, server-only AI SDK 7 implementation workspace. Its public API is `@tomny-dev/uzi/ai`, shipped with the root Uzi package and release lifecycle. Standalone AI publishing is retired; existing registry releases remain available. See [AI integration](packages/ai/README.md).
