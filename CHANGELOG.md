@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.27.0](https://github.com/tomny-dev/uzi/compare/uzi-v0.26.1...uzi-v0.27.0) (2026-12-26)
+
+
+### Features
+
+* **speed-dial:** add accessible floating quick actions (UZI-4) ([#196](https://github.com/tomny-dev/uzi/issues/196)) ([27a3806](https://github.com/tomny-dev/uzi/commit/27a3806052a35faa69168ae8ce879d0800afaa37))
+
 ## [0.26.1](https://github.com/tomny-dev/uzi/compare/uzi-v0.26.0...uzi-v0.26.1) (2026-12-16)
 
 
