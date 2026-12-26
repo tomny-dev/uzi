@@ -219,6 +219,8 @@ export type { AIChatMessageBubbleProps } from "./components/ai-chat/AIChat";
 export { AIChatDock } from "./components/ai-chat/AIChatDock";
 export type { AIChatDockProps } from "./components/ai-chat/AIChatDock";
 
+export { SpeedDial } from "./components/speed-dial/SpeedDial";
+export type { SpeedDialAction, SpeedDialProps } from "./components/speed-dial/SpeedDial";
 export { FloatingActionStack, FloatingActionButton } from "./components/floating-action-stack/FloatingActionStack";
 export type { FloatingActionStackProps, FloatingActionButtonProps } from "./components/floating-action-stack/FloatingActionStack";
 
