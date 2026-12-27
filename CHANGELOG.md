@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.28.0](https://github.com/tomny-dev/uzi/compare/uzi-v0.27.0...uzi-v0.28.0) (2026-12-27)
+
+
+### Features
+
+* **app-shell:** opt into dynamic document sizing on mobile (UZI-5) ([#198](https://github.com/tomny-dev/uzi/issues/198)) ([16d1226](https://github.com/tomny-dev/uzi/commit/16d12268772c6be905917d9415f46a5e933a7544))
+
 ## [0.27.0](https://github.com/tomny-dev/uzi/compare/uzi-v0.26.1...uzi-v0.27.0) (2026-12-26)
 
 
