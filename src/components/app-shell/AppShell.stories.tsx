@@ -115,3 +115,37 @@ export const WithTopbarContent: Story = {
     </AppShell>
   ),
 };
+
+export const MobileDocument: Story = {
+  parameters: { layout: "fullscreen", docs: { story: { inline: false } } },
+  render: () => (
+    <AppShell documentLayout brand="Dashboard" sidebar={<SidebarNav items={sidebarItems} />}>
+      <div style={{ minHeight: "200vh" }}>Scroll the main pane</div>
+      <div>Last row</div>
+    </AppShell>
+  ),
+  play: async ({ canvasElement }) => {
+    const doc = canvasElement.ownerDocument;
+    const main = canvasElement.querySelector("main");
+    if (!main || !doc.defaultView) throw new Error("Missing shell viewport");
+    const legacy = doc.createElement("style");
+    doc.head.append(legacy);
+    try {
+      // Model a consumer whose 100vh exceeds the visible area by the toolbar height.
+      for (const delta of [52, 0, 52]) {
+        legacy.textContent = `body { min-height: calc(100vh + ${delta}px); }`;
+        const height = doc.defaultView.innerHeight;
+        if (doc.documentElement.scrollHeight > height + 1 || Math.abs(main.getBoundingClientRect().bottom - height) > 1) {
+          throw new Error("The document must fit the viewport as browser controls change");
+        }
+        main.scrollTop = main.scrollHeight;
+        if (main.scrollTop === 0 || main.scrollHeight - main.scrollTop > main.clientHeight + 1) {
+          throw new Error("The last row must be reachable inside the shell");
+        }
+      }
+    } finally {
+      legacy.remove();
+      main.scrollTop = 0;
+    }
+  },
+};
