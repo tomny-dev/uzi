@@ -36,6 +36,8 @@ export type AppShellProps = {
   showThemeToggle?: boolean;
   themeToggleProps?: TopBarProps["themeToggleProps"];
   topBarBrandingLocation?: TopBarProps["brandingLocation"];
+  /** Use as the full-page layout, with scrolling inside the shell instead of the document. */
+  documentLayout?: boolean;
   /** Custom class names for styling overrides. */
   className?: string;
   sidebarClassName?: string;
@@ -72,6 +74,7 @@ export function AppShell({
   showThemeToggle = false,
   themeToggleProps,
   topBarBrandingLocation = "left",
+  documentLayout = false,
   className,
   sidebarClassName,
   topbarClassName,
@@ -197,6 +200,7 @@ export function AppShell({
       className={shellClasses}
       style={shellStyle}
       data-app-shell
+      data-document-layout={documentLayout || undefined}
       data-desktop={isDesktop ? "true" : "false"}
       data-sidebar-open={sidebarOpen ? "true" : "false"}
     >

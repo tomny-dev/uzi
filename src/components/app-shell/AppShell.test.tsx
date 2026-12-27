@@ -29,3 +29,13 @@ it("keeps mobile navigation open for touches inside but dismisses on outside tou
   fireEvent.touchMove(screen.getByRole("main"));
   expect(toggle).toHaveAttribute("aria-expanded", "false");
 });
+
+it("only takes over document scrolling while opted in", () => {
+  const { container, rerender } = render(<AppShell sidebar={null}>Content</AppShell>);
+  const shell = container.querySelector("[data-app-shell]");
+  expect(shell).not.toHaveAttribute("data-document-layout");
+  rerender(<AppShell sidebar={null} documentLayout>Content</AppShell>);
+  expect(shell).toHaveAttribute("data-document-layout", "true");
+  rerender(<AppShell sidebar={null} documentLayout={false}>Content</AppShell>);
+  expect(shell).not.toHaveAttribute("data-document-layout");
+});

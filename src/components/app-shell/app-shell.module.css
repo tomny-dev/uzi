@@ -1,9 +1,28 @@
+:root {
+  --uzi-viewport-height: 100vh;
+}
+
+@supports (height: 100dvh) {
+  :root {
+    --uzi-viewport-height: 100dvh;
+  }
+}
+
+/* Keep mobile toolbar changes from creating a second scroll range.
+   Route changes automatically release the document when the shell unmounts. */
+html:has(.appShell[data-document-layout]),
+body:has(.appShell[data-document-layout]) {
+  height: var(--uzi-viewport-height);
+  min-height: 0;
+  margin: 0;
+  overflow: hidden;
+}
+
 .appShell {
   display: grid;
   grid-template-rows: calc(var(--app-shell-topbar-height, 64px) + env(safe-area-inset-top)) 1fr;
   grid-template-columns: var(--app-shell-sidebar-width, 240px) 1fr;
-  height: 100vh;
-  height: 100dvh;
+  height: var(--uzi-viewport-height);
 }
 
 .appShellAnimated {

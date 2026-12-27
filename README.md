@@ -53,6 +53,19 @@ For installation variants and a longer walkthrough, see [Getting Started](docs/g
 
 These are representative exports, not an exhaustive API reference. Use the guides below for configuration and composition examples.
 
+## Full-page layouts
+
+Use `<AppShell documentLayout sidebar={navigation}>…</AppShell>` when the
+shell owns the whole viewport. Import `@tomny-dev/uzi/styles.css`. The shell
+and document share `--uzi-viewport-height` (100dvh with a 100vh fallback).
+On browsers supporting `:has()`, the document stops scrolling only while
+an opted-in shell is mounted. Keep footers inside the main pane. Omit the
+prop for embedded shells and pages with surrounding document content.
+
+For SpeedDial, pass the actual scroll pane as `scrollTarget`. Allow the last
+item to scroll above the dial with padding inside that pane. Avoid reserving
+a fixed footer or giving an ancestor its own 100vh minimum.
+
 ## Mobile quick actions
 
 Use `SpeedDial` for a small set of related shortcuts on narrow screens. Keep
