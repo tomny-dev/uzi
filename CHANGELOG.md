@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.29.0](https://github.com/tomny-dev/uzi/compare/uzi-v0.28.0...uzi-v0.29.0) (2026-12-28)
+
+
+### Features
+
+* **clipboard:** share copy feedback and document toast ownership ([3799b6a](https://github.com/tomny-dev/uzi/commit/3799b6ae8cfc3a96cb202aa3b86b0d80941f3854)), closes [#200](https://github.com/tomny-dev/uzi/issues/200)
+
 ## [0.28.0](https://github.com/tomny-dev/uzi/compare/uzi-v0.27.0...uzi-v0.28.0) (2026-12-27)
 
 
