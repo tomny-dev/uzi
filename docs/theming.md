@@ -20,6 +20,8 @@ import { ThemeProvider } from "@tomny-dev/uzi";
 | `disableStorage` | `boolean` | `false` | When `true`, skips reading/writing to `localStorage` entirely. Useful for SSR or when you manage persistence yourself. |
 | `toastConfig` | `ToastConfig` | — | Optional configuration forwarded to the built-in `ToastProvider`. |
 
+Use the built-in toast queue for the whole app. Set `toastConfig={{ maxToasts: 8 }}` on `ThemeProvider` to change its limit. Nesting another `ToastProvider` creates a separate queue and viewport.
+
 ### Controlled vs Uncontrolled Usage
 
 **Uncontrolled** (most common):

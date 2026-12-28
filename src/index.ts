@@ -28,6 +28,7 @@ export type { ModalOverlayProps, ModalProps, ModalSize } from "./components/moda
 export { Modal, ModalOverlay } from "./components/modal/Modal";
 
 // Feedback
+export { useClipboard, type ClipboardStatus } from "./hooks/useClipboard";
 export type { AlertProps, AlertTone } from "./components/alert/Alert";
 export { Alert } from "./components/alert/Alert";
 

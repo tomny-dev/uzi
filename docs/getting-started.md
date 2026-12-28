@@ -82,3 +82,34 @@ function AccentPicker() {
 ```
 
 See [Theming](./theming.md) for the full API.
+
+## Clipboard feedback
+
+Call `copy` from a user gesture. Keep the original text selectable if the browser
+blocks clipboard access. Announce the result without repeating the copied value.
+
+```tsx
+"use client";
+
+import { useClipboard } from "@tomny-dev/uzi";
+
+function CopyAddress({ address }: { address: string }) {
+  const { copy, status } = useClipboard(address);
+  return (
+    <div>
+      <input aria-label="Server address" readOnly value={address} />
+      <button type="button" onClick={copy} disabled={status === "pending"}>
+        Copy address
+      </button>
+      <span role="status">
+        {status === "copied" && "Copied"}
+        {status === "failed" && "Select the address and copy it manually."}
+      </span>
+    </div>
+  );
+}
+```
+
+`useClipboard(value, resetAfterMs = 2000)` starts idle. Success resets after the
+delay. Failure persists until retry or a value change. Changing the value clears
+feedback and ignores any outstanding result.
