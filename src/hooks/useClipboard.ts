@@ -1,38 +1,51 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 export type ClipboardStatus = "idle" | "pending" | "copied" | "failed";
 
 /** Copy from a user gesture. Failure stays visible for manual selection or retry. */
 export function useClipboard(value: string, resetAfterMs = 2000) {
-  const [status, setStatus] = useState<ClipboardStatus>("idle");
+  const [feedback, setFeedback] = useState<{
+    value: string;
+    attempt: number;
+    status: ClipboardStatus;
+  } | null>(null);
   const attempt = useRef(0);
 
-  useEffect(() => {
-    setStatus("idle");
+  // Discard feedback before committing a different value, including A → B → A.
+  if (feedback && feedback.value !== value) setFeedback(null);
+
+  useLayoutEffect(() => {
+    // Suspense can restore state after disconnecting layout effects.
+    if (feedback && feedback.attempt !== attempt.current) setFeedback(null);
     return () => {
-      // A clipboard write cannot be cancelled. Ignore late results.
+      // A write can settle after commit but before passive cleanup.
       attempt.current++;
     };
   }, [value]);
 
   useEffect(() => {
-    if (status !== "copied") return;
-    const timer = setTimeout(() => setStatus("idle"), resetAfterMs);
+    if (feedback?.status !== "copied") return;
+    const timer = setTimeout(() => {
+      if (feedback.attempt === attempt.current) setFeedback(null);
+    }, resetAfterMs);
     return () => clearTimeout(timer);
-  }, [status, resetAfterMs]);
+  }, [feedback, resetAfterMs]);
 
   const copy = useCallback(async () => {
     const current = ++attempt.current;
-    setStatus("pending");
+    const update = (status: ClipboardStatus) => {
+      if (current === attempt.current) setFeedback({ value, attempt: current, status });
+    };
+    update("pending");
     try {
       await navigator.clipboard.writeText(value);
-      if (current === attempt.current) setStatus("copied");
+      update("copied");
     } catch {
-      if (current === attempt.current) setStatus("failed");
+      update("failed");
     }
   }, [value]);
 
-  return { copy, status };
+  return { copy, status: feedback?.status ?? "idle" };
 }
