@@ -235,7 +235,7 @@ export function AppShell({
             isDesktop || !sidebarOpen || !(event.target instanceof Element) ||
             event.target.closest("[data-app-shell]") !== event.currentTarget ||
             event.target.closest('[role="dialog"], [role="menu"], [role="listbox"]') ||
-            (event.target !== hamburgerRef.current && event.target.closest('[aria-expanded="true"]'))) return;
+            event.target.closest('[aria-haspopup][aria-expanded="true"], [role="combobox"][aria-expanded="true"]')) return;
         event.preventDefault();
         setSidebarOpen(false);
         hamburgerRef.current?.focus({ preventScroll: true });
