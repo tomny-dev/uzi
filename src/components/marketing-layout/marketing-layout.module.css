@@ -1,0 +1,25 @@
+:where(.layout) {
+  display: flex;
+  flex-direction: column;
+  min-height: var(--uzi-viewport-height, 100vh);
+  background: var(--uzi-marketing-background, var(--background));
+  color: var(--foreground);
+}
+
+:where(.layout) > :where(main) {
+  flex: 1;
+  min-width: 0;
+}
+
+:where(.container) {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--uzi-content-width, 76rem);
+  margin-inline: auto;
+  padding-inline: var(--uzi-gutter, clamp(1rem, 4vw, 2rem));
+}
+
+:where(.layout) [data-uzi-section] {
+  padding-block: var(--uzi-section-spacing, clamp(2.5rem, 6vw, 5rem));
+  scroll-margin-top: var(--uzi-sticky-offset);
+}

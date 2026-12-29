@@ -94,9 +94,14 @@ export function AIChatDock({
       panelRef.current?.focus();
     } else if (!isOpen && wasOpen.current) {
       const previous = openerRef.current;
-      if (previous?.isConnected && previous !== panelRef.current) previous.focus();
-      else if (externalLauncherId) document.getElementById(externalLauncherId)?.focus();
-      else launcherRef.current?.focus();
+      // A dial action or the built-in button may have unmounted while opening.
+      const launcher = externalLauncherId ? document.getElementById(externalLauncherId) : null;
+      const opener = previous?.isConnected && previous !== document.body &&
+        !panelRef.current?.contains(previous) ? previous : null;
+      (opener ?? launcher ?? launcherRef.current)?.focus({ preventScroll: true });
+      if (document.activeElement === document.body) {
+        (launcher ?? launcherRef.current)?.focus({ preventScroll: true });
+      }
     }
     wasOpen.current = isOpen;
   }, [isOpen, externalLauncherId]);
@@ -111,6 +116,7 @@ export function AIChatDock({
   useEffect(() => {
     if (!isOpen) return;
     const keydown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         changeOpen(false);
@@ -123,7 +129,7 @@ export function AIChatDock({
       ) ?? []).filter((item) => item.tabIndex >= 0 && item.getClientRects().length > 0);
       if (!focusable.length) { event.preventDefault(); panelRef.current?.focus(); return; }
       const first = focusable[0], last = focusable[focusable.length - 1];
-      if (event.shiftKey && (document.activeElement === first || !panelRef.current?.contains(document.activeElement))) {
+      if (event.shiftKey && (document.activeElement === panelRef.current || document.activeElement === first || !panelRef.current?.contains(document.activeElement))) {
         event.preventDefault();
         last?.focus();
       } else if (!event.shiftKey && (document.activeElement === last || !panelRef.current?.contains(document.activeElement))) {

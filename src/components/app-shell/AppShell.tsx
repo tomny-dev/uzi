@@ -28,6 +28,7 @@ export type AppShellProps = {
   sidebar: ReactNode;
   /** Brand element rendered next to the hamburger (text or JSX). */
   brand?: ReactNode;
+  compactBrand?: ReactNode;
   /** Optional brand href; when provided the brand renders as an anchor. */
   brandHref?: string;
   /** Optional content after the brand on the left side of the top bar. */
@@ -70,6 +71,7 @@ export function AppShell({
   children,
   sidebar,
   brand,
+  compactBrand,
   brandHref,
   topbarStart,
   topbarEnd,
@@ -95,6 +97,7 @@ export function AppShell({
   const sidebarRef = useRef<HTMLElement | null>(null);
   const hamburgerRef = useRef<HTMLButtonElement | null>(null);
   const mainRef = useRef<HTMLElement | null>(null);
+  const focusOnOpen = useRef(false);
   const sidebarId = useId();
 
   useEffect(() => {
@@ -170,11 +173,34 @@ export function AppShell({
   useEffect(() => {
     // The translated sidebar stays mounted for animation. Set inert on the
     // element directly so both React 18 and 19 exclude its hidden links.
-    sidebarRef.current?.toggleAttribute("inert", !sidebarOpen);
+    const drawer = sidebarRef.current;
+    if (!sidebarOpen && drawer?.contains(document.activeElement)) {
+      hamburgerRef.current?.focus({ preventScroll: true });
+    }
+    drawer?.toggleAttribute("inert", !sidebarOpen);
+    mainRef.current?.toggleAttribute("inert", sidebarOpen && !isDesktop);
+    if (focusOnOpen.current && sidebarOpen && !isDesktop && drawer) {
+      const targets = drawer.querySelectorAll<HTMLElement>(
+        'a[href], button, [tabindex]:not(input, textarea, select)',
+      );
+      for (const target of targets) {
+        if (target.tabIndex < 0 || target.matches(":disabled")) continue;
+        target.focus({ preventScroll: true });
+        if (document.activeElement === target) break;
+      }
+      if (!drawer.contains(document.activeElement)) drawer.focus({ preventScroll: true });
+    }
+    focusOnOpen.current = false;
+  }, [sidebarOpen, isDesktop]);
+
+  useEffect(() => {
     onSidebarToggle?.(sidebarOpen);
   }, [sidebarOpen, onSidebarToggle]);
 
-  const toggleSidebar = () => setSidebarOpen((open) => !open);
+  const toggleSidebar = () => {
+    focusOnOpen.current = !sidebarOpen && !isDesktop;
+    setSidebarOpen((open) => !open);
+  };
 
   const sidebarWidthValue =
     sidebarWidth === undefined
@@ -204,6 +230,16 @@ export function AppShell({
     <div
       className={shellClasses}
       style={shellStyle}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing ||
+            isDesktop || !sidebarOpen || !(event.target instanceof Element) ||
+            event.target.closest("[data-app-shell]") !== event.currentTarget ||
+            event.target.closest('[role="dialog"], [role="menu"], [role="listbox"]') ||
+            (event.target !== hamburgerRef.current && event.target.closest('[aria-expanded="true"]'))) return;
+        event.preventDefault();
+        setSidebarOpen(false);
+        hamburgerRef.current?.focus({ preventScroll: true });
+      }}
       data-app-shell
       data-document-layout={documentLayout || undefined}
       data-desktop={isDesktop ? "true" : "false"}
@@ -227,6 +263,7 @@ export function AppShell({
           </button>
         }
         brand={brand}
+        compactBrand={compactBrand}
         brandHref={brandHref}
         brandingLocation={topBarBrandingLocation}
         start={topbarStart}
@@ -242,7 +279,7 @@ export function AppShell({
           aria-hidden="true"
         />
       )}
-      <aside ref={sidebarRef} id={sidebarId} className={sidebarClasses} aria-label="Sidebar navigation">
+      <aside tabIndex={-1} ref={sidebarRef} id={sidebarId} className={sidebarClasses} aria-label="Sidebar navigation">
         {sidebar}
       </aside>
       <main ref={mainRef} className={cx(styles.appShellMain, mainClassName)}>

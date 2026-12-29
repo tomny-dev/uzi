@@ -76,6 +76,9 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Validate packed responsive layouts with React 18 and 19
+        run: bash scripts/check-layout.sh
+
       - name: Type check AI harness
         run: pnpm --filter @tomny-dev/ai lint
 

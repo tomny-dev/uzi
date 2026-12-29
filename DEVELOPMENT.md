@@ -113,3 +113,14 @@ PR titles and squash/merge commit titles matter because the squash title usually
 For unattended release PR CI, configure the repository Actions secret `RELEASE_PLEASE_TOKEN` using a fine-grained personal access token restricted to this repository, with Contents, Issues, Pull requests, and Workflows write access. Without this secret the built-in token is used; GitHub may require manual approval of PR workflows and may reject synchronization involving workflow-file changes. Require the existing CI check and an up-to-date branch in the main branch ruleset to prevent merging stale release PRs.
 
 Stable releases publish with npm provenance. Configure npm Trusted Publishing for the `Release` workflow, or keep a scoped `NPM_TOKEN` repository secret as a fallback. Preview builds continue to use `NPM_TOKEN` because they publish PR-specific prerelease versions.
+
+### Responsive compatibility gate
+
+After a full build run `bash scripts/check-layout.sh` on Linux. This installs the
+locked fixture dependencies and Playwright Chromium. With a browser already
+installed, run `CHROMIUM_PATH=/path/to/chromium node scripts/layout-check/check.mjs`
+after installing fixture dependencies. CI and stable publication require the
+packed UI to pass six synthetic consumer patterns (header chat, workspace,
+credit badge, search, speed dial and portfolio) on React 18 and 19, in both
+themes at 320, 390, 768, 959, 960, 961, 1440 and 1920 CSS pixels. Validate real
+product branding, navigation and application state separately in downstream PRs.
