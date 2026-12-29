@@ -15,3 +15,6 @@ export { createLiteLLMMcpSearch } from './litellm-mcp-search.js';
 export type { LiteLLMMcpSearchOptions } from './litellm-mcp-search.js';
 
 export { createLiteLLMProvider, normalizeLiteLLMBaseUrl, type LiteLLMProviderOptions, type LiteLLMProviderSettings } from './litellm-provider.js';
+
+export { createComputeShareClient, readComputeShareConfig } from './computeshare.js';
+export type { ComputeShareConfig, ComputeShareClientOptions, ComputeShareProviderSettings } from './computeshare.js';
