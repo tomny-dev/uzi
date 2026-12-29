@@ -102,7 +102,11 @@ jobs:
           [[ "$DATABASE_BINDING" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || exit 1
           [[ "$WRANGLER_CONFIG" =~ ^[A-Za-z0-9._-]+\.jsonc?$ ]] || exit 1
           if [[ "$WRANGLER_VERSION" == workspace ]]; then
-            WRANGLER=(pnpm exec wrangler)
+            [[ -x ./node_modules/.bin/wrangler ]] || {
+              echo "::error::Workspace mode requires Wrangler installed at the workspace root"
+              exit 1
+            }
+            WRANGLER=(./node_modules/.bin/wrangler)
           else
             [[ "$WRANGLER_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
             WRANGLER=(pnpm dlx "wrangler@$WRANGLER_VERSION")
