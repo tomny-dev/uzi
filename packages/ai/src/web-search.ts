@@ -80,7 +80,7 @@ function plainText(value: unknown, maxLength: number): string {
     .replace(/\s+/g, ' ').trim().slice(0, maxLength);
 }
 
-function sanitizePublicSource(value: WebSearchSource): WebSearchSource | null {
+export function sanitizePublicSource(value: WebSearchSource): WebSearchSource | null {
   if (!value || !isSafePublicWebURL(value.url)) return null;
   const title = plainText(value.title, 160);
   if (!title) return null;
@@ -96,10 +96,10 @@ function sanitizePublicSource(value: WebSearchSource): WebSearchSource | null {
   return { title, url: url.toString(), snippet, ...(publishedAt ? { publishedAt } : {}) };
 }
 
-function validPublicQuery(raw: unknown): string | null {
-  if (typeof raw !== 'string' || raw.length > 180 || /[\x00-\x1f\x7f]/.test(raw)) return null;
+export function validPublicQuery(raw: unknown, minLength = 2, maxLength = 180): string | null {
+  if (typeof raw !== 'string' || raw.length > maxLength || /[\x00-\x1f\x7f]/.test(raw)) return null;
   const query = raw.trim().replace(/\s+/g, ' ');
-  if (query.length < 2 || query.length > 180) return null;
+  if (query.length < minLength || query.length > maxLength) return null;
   // Defense in depth, not a replacement for application-owned privacy controls.
   if (/[\w.+-]+@[\w.-]+\.[a-z]{2,}/i.test(query) ||
       /\b(?:bearer\s+\S+|(?:api[_-]?key|(?:access[_-]?)?token|password|secret)\s*[:=]\s*\S+)/i.test(query) ||

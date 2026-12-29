@@ -35,6 +35,37 @@ const safe = citations.select(['/minecraft/modpacks/prominence-ii', '/invented']
 - The existing `@tomny-dev/uzi` package remains the UI layer. Uzi's `AIChat` can consume a normal AI SDK stream without depending on the server-side harness.
 - Use `pnpm --filter @tomny-dev/ai lint`, `test`, `build`. The filter is the private workspace's internal name.
 
+## ComputeShare inference and web search
+
+Use one application credential on the server. Set `COMPUTESHARE_BASE_URL` to
+`https://gateway.example/api`, `COMPUTESHARE_API_KEY` to the per-application token,
+and `COMPUTESHARE_MODEL` to the configured alias. Keep all three out of browser
+bundles, user input, model prompts and logs.
+
+```ts
+import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
+import { createComputeShareClient, createWebSearchTool, readComputeShareConfig } from '@tomny-dev/uzi/ai';
+
+const config = readComputeShareConfig(process.env);
+if (!config) throw new Error('AI is unavailable');
+const client = createComputeShareClient(config, createOpenAICompatible);
+const model = client.provider(client.modelId);
+
+// Create a fresh tool per authorized turn so its cache and budget stay local.
+const tools = { web_search: createWebSearchTool({ search: client.search, maxSearchesPerTurn: 3 }) };
+```
+
+The reader returns `null` for three blank settings and rejects partial or invalid
+configuration. Deployment checks can use the same reader. It accepts the older
+`/api/inference/v1` suffix and normalizes it to `/api`. The injected factory
+receives the inference endpoint at `/api/inference/v1`. Search sends only
+`query`, `limit` and `timeRange` to `POST /api/search/v1/web` on the same origin.
+Both paths reject redirects. The optional `fetch` setting supports isolated
+tests. The optional `timeoutMs` applies only to search (default 7000 ms).
+Keep application privacy checks and citation verification in place. Only
+register the search tool for authorized requests. An unavailable search
+backend leaves inference available and does not trigger a client-side retry.
+
 ## LiteLLM model provider
 
 ```ts
