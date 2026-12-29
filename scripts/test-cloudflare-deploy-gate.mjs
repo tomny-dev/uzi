@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 
 const workflow = readFileSync(".github/workflows/cloudflare-deploy.yml", "utf8");
@@ -372,6 +372,9 @@ try {
     [deploySteps.get("Apply migrations to fresh local D1 first"), "cloudflare-deploy-d1"],
     [qualitySteps.get("Verify D1 migrations against fresh local database"), "cloudflare-quality-d1"],
   ];
+  assert.doesNotMatch(qualityWorkflow, /secrets\.|--remote|self-hosted|^    environment:/m);
+  assert.match(qualityWorkflow, /persist-credentials: false/);
+  assert.match(qualityWorkflow, /if: inputs.audit_high\s+run: pnpm audit --audit-level high/);
   const remoteStep = deploySteps.get("Migrate remote D1, then deploy Worker");
   const prefix = ["dlx", "wrangler@4.163.0"];
   const config = ["--config", join(appDir, filename)];
@@ -391,6 +394,26 @@ try {
     assert.deepEqual(runCommands(remoteStep, environment, { FAIL_MIGRATION: "1" }), { status: 17, commands: [migration] });
     commandCases += 2;
   }
+  const [qualityLocal, state] = localSteps[1];
+  const locked = { WRANGLER_VERSION: "workspace" };
+  const stubWrangler = `#!${process.execPath}\n` +
+    `import { appendFileSync } from "node:fs";\n` +
+    `appendFileSync(process.env.COMMAND_LOG, JSON.stringify(process.argv.slice(2)) + "\\n");\n` +
+    `if (process.env.FAIL_MIGRATION === "1") process.exit(17);\n`;
+  // Even a working global executable must not mask a missing frozen install.
+  writeFileSync(join(stubDir, "wrangler"), stubWrangler, { mode: 0o700 });
+  assert.deepEqual(runCommands(qualityLocal, "dev", locked), { status: 1, commands: [] });
+  const rootBin = join(fixtureDir, "node_modules", ".bin");
+  mkdirSync(rootBin, { recursive: true });
+  writeFileSync(join(rootBin, "wrangler"), stubWrangler, { mode: 0o700 });
+  const localCommand = ["d1", "migrations", "apply", "DB", "--local",
+    "--env", "dev", ...config, "--persist-to", join(fixtureDir, state)];
+  assert.deepEqual(runCommands(qualityLocal, "dev", locked), { status: 0, commands: [localCommand] });
+  assert.deepEqual(runCommands(qualityLocal, "dev", { ...locked, FAIL_MIGRATION: "1" }),
+    { status: 17, commands: [localCommand] });
+  assert.deepEqual(runCommands(qualityLocal, "dev", { WRANGLER_VERSION: "latest" }),
+    { status: 1, commands: [] });
+  commandCases += 4;
   for (const block of [...localSteps.map(([step]) => step), remoteStep]) {
     assert.deepEqual(runCommands(block, "dev;invalid"), { status: 1, commands: [] });
     commandCases++;
