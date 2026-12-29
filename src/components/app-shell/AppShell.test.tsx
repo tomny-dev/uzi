@@ -17,10 +17,15 @@ it("uses the CSS viewport at the desktop boundary even when innerWidth rounds up
   const toggle = screen.getByRole("button", { name: "Toggle navigation" });
   expect(toggle).toHaveAttribute("aria-expanded", "false");
 
+  const sidebar = screen.getByRole("complementary", { hidden: true });
+  expect(sidebar).toHaveAttribute("inert");
+
   width = 960;
   fireEvent.resize(window);
   expect(toggle).toHaveAttribute("aria-expanded", "true");
+  expect(sidebar).not.toHaveAttribute("inert");
   fireEvent.click(toggle);
+  expect(sidebar).toHaveAttribute("inert");
   width = 961;
   fireEvent.resize(window);
   expect(toggle).toHaveAttribute("aria-expanded", "false");

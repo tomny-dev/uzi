@@ -168,6 +168,9 @@ export function AppShell({
   }, [closeSidebarOnChangeKey, isDesktop]);
 
   useEffect(() => {
+    // The translated sidebar stays mounted for animation. Set inert on the
+    // element directly so both React 18 and 19 exclude its hidden links.
+    sidebarRef.current?.toggleAttribute("inert", !sidebarOpen);
     onSidebarToggle?.(sidebarOpen);
   }, [sidebarOpen, onSidebarToggle]);
 
