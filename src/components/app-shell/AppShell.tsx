@@ -16,7 +16,9 @@ const DESKTOP_BREAKPOINT = 960;
 
 function getIsDesktop() {
   if (typeof window === "undefined") return false;
-  return window.innerWidth >= DESKTOP_BREAKPOINT;
+  // Match the CSS viewport even when zoom rounds innerWidth to a whole pixel.
+  return window.matchMedia?.(`(min-width: ${DESKTOP_BREAKPOINT}px)`).matches
+    ?? window.innerWidth >= DESKTOP_BREAKPOINT;
 }
 
 export type AppShellProps = {
@@ -166,6 +168,9 @@ export function AppShell({
   }, [closeSidebarOnChangeKey, isDesktop]);
 
   useEffect(() => {
+    // The translated sidebar stays mounted for animation. Set inert on the
+    // element directly so both React 18 and 19 exclude its hidden links.
+    sidebarRef.current?.toggleAttribute("inert", !sidebarOpen);
     onSidebarToggle?.(sidebarOpen);
   }, [sidebarOpen, onSidebarToggle]);
 
