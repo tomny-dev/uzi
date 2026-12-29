@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.31.0](https://github.com/tomny-dev/uzi/compare/uzi-v0.30.1...uzi-v0.31.0) (2026-12-29)
+
+
+### Features
+
+* **layout:** unify responsive shells, account menus and chat launchers (UZI-7) ([#208](https://github.com/tomny-dev/uzi/issues/208)) ([a5d9023](https://github.com/tomny-dev/uzi/commit/a5d90239aedcd826fa105ff43a613c32aecf8b96))
+
 ## [0.30.1](https://github.com/tomny-dev/uzi/compare/uzi-v0.30.0...uzi-v0.30.1) (2026-12-29)
 
 
