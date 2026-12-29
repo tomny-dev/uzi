@@ -98,3 +98,28 @@ Record the version, registry integrity and actual results. This is separate from
 - The isolated Cloudflare demo deploys from protected `main` push CI after successful quality checks; the separate manual demo workflow remains main-only. Ordinary public PR CI must not receive Cloudflare credentials or access to private Coolify runners.
 - The example remains in-repository and `packages/cloudflare` stays an unpublished private workspace; its public contract is the consolidated `@tomny-dev/uzi/cloudflare` subpath. No claim of production readiness is made by TypeScript or package build checks alone.
 - Wrangler is pinned to a reviewed exact version in the reusable workflows while this package is a private workspace; migrate to a project-locked Wrangler devDependency for a standalone starter without breaking frozen-lockfile CI.
+
+## Adopting quality independently of deployment
+
+Use one job calling `tomny-dev/uzi/.github/workflows/cloudflare-quality.yml@<reviewed full commit SHA>`
+in place of the app's equivalent checks. Pin the npm dependency separately. Only
+grant `contents: read` and never forward secrets. The hosted job checks out the
+caller, installs the frozen root workspace and runs the app's optional lint and
+format checks plus mandatory typecheck, test and build. Keep test selection in
+the app's scripts. Pass matching `pnpm_version` and `node_version` inputs and
+set `audit_high: true` to enforce a high-severity workspace audit.
+
+For a named Worker, set `verify_d1_migrations: true`, `app_directory`,
+`database_binding` and `wrangler_environment` to match the intended deployment.
+Use `wrangler_version: workspace` with an exact root Wrangler devDependency
+and a frozen lockfile, or supply a reviewed exact version for pnpm dlx.
+This checks local migrations on a fresh runner. Keep a same-run success
+dependency before remote operations. Never let a skipped check unlock deployment.
+
+Apps with coordinated services or custom secret provisioning retain one
+app-owned remote job sequence. Verify the effective branch policy, credential
+scope and target identities before rollout. Require local checks, migration
+success, deployment and live smoke evidence for the same revision. Roll back
+a workflow by reverting the caller pin and any associated script changes.
+Worker rollback cannot undo D1 changes. Keep schema changes backward compatible
+or plan an explicit recovery migration.
