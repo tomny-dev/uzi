@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.30.1](https://github.com/tomny-dev/uzi/compare/uzi-v0.30.0...uzi-v0.30.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **app-shell:** align sidebar layout at the desktop breakpoint (UZI-6) ([#206](https://github.com/tomny-dev/uzi/issues/206)) ([e495b3c](https://github.com/tomny-dev/uzi/commit/e495b3cb8afe01e1f68eee64f42748b4c5afc31b))
+
 ## [0.30.0](https://github.com/tomny-dev/uzi/compare/uzi-v0.29.0...uzi-v0.30.0) (2026-12-29)
 
 
