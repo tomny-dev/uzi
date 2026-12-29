@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.30.0](https://github.com/tomny-dev/uzi/compare/uzi-v0.29.0...uzi-v0.30.0) (2026-12-29)
+
+
+### Features
+
+* **ai:** share ComputeShare inference and web search configuration ([#204](https://github.com/tomny-dev/uzi/issues/204)) ([46998a3](https://github.com/tomny-dev/uzi/commit/46998a30751c106117d9703b531dc6f3d5a78573)), closes [#203](https://github.com/tomny-dev/uzi/issues/203)
+
 ## [0.29.0](https://github.com/tomny-dev/uzi/compare/uzi-v0.28.0...uzi-v0.29.0) (2026-12-28)
 
 
