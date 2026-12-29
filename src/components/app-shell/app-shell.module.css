@@ -1,5 +1,14 @@
 :root {
   --uzi-viewport-height: 100vh;
+  --uzi-safe-top: env(safe-area-inset-top, 0px);
+  --uzi-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --uzi-topbar-height: 4.25rem;
+  --uzi-header-offset: calc(var(--uzi-topbar-height) + var(--uzi-safe-top));
+  --uzi-sticky-offset: calc(var(--uzi-header-offset) + 1rem);
+}
+
+@media (max-width: 768px) {
+  :root { --uzi-topbar-height: 4rem; }
 }
 
 @supports (height: 100dvh) {
@@ -19,8 +28,12 @@ body:has(.appShell[data-document-layout]) {
 }
 
 .appShell {
+  --uzi-topbar-height: var(--app-shell-topbar-height, 64px);
+  --uzi-header-offset: calc(var(--uzi-topbar-height) + var(--uzi-safe-top));
+  /* The shell scrolls below its header. */
+  --uzi-sticky-offset: 1rem;
   display: grid;
-  grid-template-rows: calc(var(--app-shell-topbar-height, 64px) + env(safe-area-inset-top)) 1fr;
+  grid-template-rows: var(--uzi-header-offset) 1fr;
   grid-template-columns: var(--app-shell-sidebar-width, 240px) 1fr;
   height: var(--uzi-viewport-height);
 }
@@ -42,7 +55,7 @@ body:has(.appShell[data-document-layout]) {
   --ts-topbar-border: var(--border);
   --ts-topbar-brand-fg: var(--foreground);
   grid-column: 1 / -1;
-  min-height: calc(var(--app-shell-topbar-height, 64px) + env(safe-area-inset-top));
+  min-height: var(--uzi-header-offset);
   padding-left: 0;
   padding-right: 0;
   box-shadow: none;
@@ -91,6 +104,7 @@ body:has(.appShell[data-document-layout]) {
   background: transparent;
   border: none;
   padding: 0;
+  flex-shrink: 0;
   width: 40px;
   height: 40px;
   border-radius: 8px;
@@ -134,6 +148,7 @@ body:has(.appShell[data-document-layout]) {
 }
 
 .appShellMain {
+  min-width: 0;
   overflow-y: auto;
   min-height: 0;
   flex: 1 1 0;
@@ -149,7 +164,7 @@ body:has(.appShell[data-document-layout]) {
     display: block;
     position: fixed;
     inset: 0;
-    top: calc(var(--app-shell-topbar-height, 56px) + env(safe-area-inset-top));
+    top: var(--uzi-header-offset);
     background: rgba(0, 0, 0, 0.5);
     z-index: 14;
   }
@@ -157,7 +172,7 @@ body:has(.appShell[data-document-layout]) {
   .appShell {
     --app-shell-topbar-height: 56px;
     grid-template-columns: 1fr;
-    grid-template-rows: calc(var(--app-shell-topbar-height, 56px) + env(safe-area-inset-top)) 1fr;
+    grid-template-rows: var(--uzi-header-offset) 1fr;
   }
 
   .appShell.appShellOpen,
@@ -168,7 +183,7 @@ body:has(.appShell[data-document-layout]) {
   .appShellSidebar {
     display: block;
     position: fixed;
-    top: calc(var(--app-shell-topbar-height, 56px) + env(safe-area-inset-top));
+    top: var(--uzi-header-offset);
     left: 0;
     bottom: 0;
     width: var(--app-shell-sidebar-width, 240px);
@@ -185,8 +200,6 @@ body:has(.appShell[data-document-layout]) {
   }
 
   .appShellTopbar {
-    padding-left: max(12px, env(safe-area-inset-left));
-    padding-right: max(12px, env(safe-area-inset-right));
     gap: 10px;
   }
 

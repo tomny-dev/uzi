@@ -84,7 +84,16 @@ export function SpeedDial({ id, label, closeLabel, actions, badgeActionId, scrol
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className={styles.overlay} />
-        <Dialog.Content className={styles.panel} data-side={side} aria-describedby={undefined}>
+        <Dialog.Content
+          className={styles.panel}
+          data-side={side}
+          aria-describedby={undefined}
+          onCloseAutoFocus={event => {
+            // An action may already have transferred focus to a new dialog.
+            const dialog = document.activeElement?.closest('[role="dialog"]');
+            if (dialog && dialog !== event.target) event.preventDefault();
+          }}
+        >
           <Dialog.Title className={styles.srOnly}>{label}</Dialog.Title>
           {actions.map(({ id: key, icon, label: name, count, onSelect }) => (
             <Dialog.Close

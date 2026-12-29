@@ -227,3 +227,7 @@ export type { FloatingActionStackProps, FloatingActionButtonProps } from "./comp
 
 export type { AuthEmailActionPageProps } from "./components/auth-email-action/AuthEmailActionPage";
 export { AuthEmailActionPage } from "./components/auth-email-action/AuthEmailActionPage";
+
+export { AccountMenu, type AccountMenuProps } from "./components/account-menu/AccountMenu";
+export { MarketingLayout, MarketingContainer } from "./components/marketing-layout/MarketingLayout";
+export { useChatLauncher } from "./hooks/useChatLauncher";

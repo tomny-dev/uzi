@@ -134,4 +134,5 @@ jobs:
           pnpm lint
           pnpm test
           pnpm build
+          bash scripts/check-layout.sh
           npm publish --access public

@@ -11,6 +11,8 @@ import styles from "./top-bar.module.css";
 export type TopBarProps = HTMLAttributes<HTMLElement> & {
   leading?: ReactNode;
   brand?: ReactNode;
+  /** Short wordmark or icon with the same accessible name, used on narrow bars. */
+  compactBrand?: ReactNode;
   brandHref?: string;
   brandingLocation?: "left" | "center";
   /** Content rendered after the brand in the left region (e.g. breadcrumbs, search). */
@@ -28,6 +30,7 @@ export type TopBarProps = HTMLAttributes<HTMLElement> & {
 export function TopBar({
   leading,
   brand,
+  compactBrand,
   brandHref,
   brandingLocation = "left",
   start,
@@ -43,13 +46,19 @@ export function TopBar({
   ...rest
 }: TopBarProps) {
   const shouldStick = isSticky ?? sticky;
+  const content = compactBrand ? (
+    <>
+      <span className={styles.full}>{brand}</span>
+      <span className={styles.compact}>{compactBrand}</span>
+    </>
+  ) : brand;
   const brandNode = !brand ? null : brandHref ? (
     <a href={brandHref} className={styles.topBarBrand}>
-      <span className={styles.topBarBrandContent}>{brand}</span>
+      <span className={styles.topBarBrandContent}>{content}</span>
     </a>
   ) : (
     <div className={styles.topBarBrand}>
-      <span className={styles.topBarBrandContent}>{brand}</span>
+      <span className={styles.topBarBrandContent}>{content}</span>
     </div>
   );
 

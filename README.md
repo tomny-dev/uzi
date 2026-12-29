@@ -126,3 +126,29 @@ See [SSR and Next.js](docs/ssr.md) for details.
 ## Contributing
 
 Working on Uzi itself? See [CONTRIBUTING.md](CONTRIBUTING.md) for local development, Storybook, testing, and design conventions. Infrastructure maintainers can find the Cloudflare Pages setup in [Storybook Deployment](docs/deployment.md).
+
+### Responsive layouts
+
+- `AppShell` owns drawer focus, Escape and inert content below 960px. Pass a route key
+  to `closeSidebarOnChangeKey`. Remove manual toggle lookups and nested inert wrappers.
+  Supply `compactBrand` alongside `brand` for a short mark at 600px and below.
+- `TopBar` reserves action space and lets the start region shrink. Use flexible
+  search fields and icon buttons with accessible names on narrow screens.
+  Use `var(--uzi-sticky-offset)` for sticky sidebars and anchor scroll margins.
+  Standalone pages include the header and safe inset. Shell content already starts
+  below the header. `--uzi-header-offset` includes `--uzi-safe-top`, and
+  `--uzi-safe-bottom` is available for bottom actions.
+- `AccountMenu` takes an identity, optional name, avatarSrc and initials, and
+  children such as DropdownMenuItem links. Return the sign-out promise from
+  `onSignOut` for pending and retry UI, or pass signingOut and handle errors in the app.
+- `useChatLauncher({ open, onOpenChange })` returns `buttonProps` for a header button
+  or FloatingActionButton and `dockProps` for AIChatDock. For SpeedDial set its id
+  to `speedDialId` and use `onSelect` on the chat action. Mount one persistent dock.
+- `MarketingLayout` wraps a header, direct main and footer. Set
+  `--uzi-marketing-background` once on the layout for a continuous gradient.
+  `MarketingContainer` uses `--uzi-content-width` and `--uzi-gutter`.
+  Sections with `data-uzi-section` use `--uzi-section-spacing`.
+- The global reset lives in the `uzi-reset` cascade layer. Declare it before
+  Tailwind utilities. To allow utilities to override component styles too,
+  import the entire stylesheet with `@import "@tomny-dev/uzi/styles.css" layer(base);`
+  after declaring the layer order. Keep fallback theme tokens in a lower layer.

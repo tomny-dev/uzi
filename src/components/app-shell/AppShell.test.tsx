@@ -66,3 +66,31 @@ it("only takes over document scrolling while opted in", () => {
   rerender(<AppShell sidebar={null} documentLayout={false}>Content</AppShell>);
   expect(shell).not.toHaveAttribute("data-document-layout");
 });
+
+it("moves mobile focus, respects child Escape and restores focus on route changes", () => {
+  vi.stubGlobal("innerWidth", 390);
+  const shell = (route: string) => (
+    <AppShell closeSidebarOnChangeKey={route} sidebar={
+      <nav>
+        <input aria-label="Search" />
+        <a href="/page">Page</a>
+        <button onKeyDown={event => event.preventDefault()}>Nested</button>
+        <button aria-expanded="true">Expanded section</button>
+      </nav>
+    }>Content</AppShell>
+  );
+  const { rerender } = render(shell("/"));
+  const toggle = screen.getByRole("button", { name: "Toggle navigation" });
+  fireEvent.click(toggle);
+  expect(screen.getByText("Page")).toHaveFocus();
+  expect(screen.getByText("Content")).toHaveAttribute("inert");
+  fireEvent.keyDown(screen.getByText("Nested"), { key: "Escape" });
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  fireEvent.keyDown(screen.getByText("Expanded section"), { key: "Escape" });
+  expect(toggle).toHaveFocus();
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  fireEvent.click(toggle);
+  rerender(shell("/page"));
+  expect(toggle).toHaveFocus();
+  expect(screen.getByText("Content")).not.toHaveAttribute("inert");
+});
