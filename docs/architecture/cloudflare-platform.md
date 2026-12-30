@@ -103,11 +103,37 @@ Record the version, registry integrity and actual results. This is separate from
 
 Use one job calling `tomny-dev/uzi/.github/workflows/cloudflare-quality.yml@<reviewed full commit SHA>`
 in place of the app's equivalent checks. Pin the npm dependency separately. Only
-grant `contents: read` and never forward secrets. The hosted job checks out the
+grant `contents: read` and never forward secrets. The job checks out the
 caller, installs the frozen root workspace and runs the app's optional lint and
 format checks plus mandatory typecheck, test and build. Keep test selection in
 the app's scripts. Pass matching `pnpm_version` and `node_version` inputs and
 set `audit_high: true` to enforce a high-severity workspace audit.
+
+The reusable workflow runs on GitHub-hosted Ubuntu. For self-hosted pools,
+especially across GitHub owners, keep runner selection in the caller and use
+the equivalent composite action as the first step (it includes checkout).
+Pin the action to a reviewed full commit. Restrict the job to trusted events
+and isolated Linux runners with no ambient credentials. Never run public PRs
+on a private pool. A busy pool queues the job without hosted fallback.
+
+```yaml
+quality:
+  if: github.event.repository.private && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
+  runs-on: [self-hosted, coolify]
+  permissions:
+    contents: read
+  timeout-minutes: 20
+  steps:
+    - uses: tomny-dev/uzi/.github/actions/cloudflare-quality@<reviewed full commit SHA>
+      with:
+        app_directory: apps/web
+        pnpm_version: "11.17.0"
+        audit_high: "true"
+```
+
+The workflow is the source of truth. Run `node scripts/sync-cloudflare-quality.mjs`
+after editing it. The deployment gate test checks the generated action for drift.
+Both forms create a new migration state directory and remove it on exit.
 
 For a named Worker, set `verify_d1_migrations: true`, `app_directory`,
 `database_binding` and `wrangler_environment` to match the intended deployment.
