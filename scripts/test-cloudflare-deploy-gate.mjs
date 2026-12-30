@@ -385,6 +385,10 @@ printf '%s' "$RUNNER_TEMP/cloudflare-quality-d1"
   const action = readFileSync(actionPath, "utf8");
   assert.ok(action.includes("if: inputs.audit_high == 'true'"));
   assert.ok(action.includes("if: inputs.verify_d1_migrations == 'true'"));
+  assert.ok(action.includes("dest: ${{ runner.temp }}/uzi-pnpm"));
+  for (const [, ref] of action.matchAll(/- uses: (\S+)/g)) {
+    assert.match(ref, /@[0-9a-f]{40}$/, "Nested quality actions require immutable refs");
+  }
   assert.doesNotMatch(action, /secrets\.|--remote|runs-on:/);
   assert.equal(action, renderAction(qualityWorkflow),
     "Run node scripts/sync-cloudflare-quality.mjs after changing the reusable workflow");
