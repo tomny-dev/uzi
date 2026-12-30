@@ -235,7 +235,13 @@ test("Worker verification ties the CLI report to the full deployment", (t) => {
   writeFileSync(
     preload,
     `global.setTimeout=cb=>cb();
- global.fetch=async()=>Response.json({result:{deployments:[{versions:[{version_id:process.env.ACTIVE,percentage:Number(process.env.PERCENT)}]}]}});`,
+ let calls=0;
+ global.fetch=async()=>{
+   if(calls++===0 && process.env.FAIL_ONCE) {
+     if(process.env.FAIL_ONCE==="timeout") throw Error("timeout");
+     return new Response(null,{status:Number(process.env.FAIL_ONCE)});
+   }
+   return Response.json({result:{deployments:[{versions:[{version_id:process.env.ACTIVE,percentage:Number(process.env.PERCENT)}]}]}});};`,
   );
   const opts = {
     NODE_OPTIONS: "--require=" + preload,
@@ -244,6 +250,9 @@ test("Worker verification ties the CLI report to the full deployment", (t) => {
     PERCENT: "100",
   };
   run("cloudflare-deploy", true, opts);
+  for (const FAIL_ONCE of ["503", "429", "timeout"])
+    run("cloudflare-deploy", true, { ...opts, FAIL_ONCE });
+  run("cloudflare-deploy", false, { ...opts, FAIL_ONCE: "403" });
   run("cloudflare-deploy", false, { ...opts, ACTIVE: "old" });
   run("cloudflare-deploy", false, { ...opts, PERCENT: "10" });
 });

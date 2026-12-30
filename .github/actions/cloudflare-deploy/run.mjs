@@ -113,13 +113,21 @@ try {
     for (let i = 0; i < 12; i++) {
       const response = await fetch(endpoint, {
         headers: { Authorization: "Bearer " + env.CLOUDFLARE_API_TOKEN },
-        redirect: "error",
+        redirect: "manual",
         signal: AbortSignal.timeout(10000),
-      });
-      if (!response.ok)
+      }).catch(() => null);
+      if (
+        response &&
+        !response.ok &&
+        ![408, 429].includes(response.status) &&
+        response.status < 500
+      )
         throw Error("Worker verification failed, HTTP " + response.status);
-      const current = (await response.json()).result?.deployments?.[0]
-        ?.versions;
+      if (response && !response.ok) await response.body?.cancel();
+      const payload = response?.ok
+        ? await response.json().catch(() => null)
+        : null;
+      const current = payload?.result?.deployments?.[0]?.versions;
       if (
         current?.length === 1 &&
         current[0].version_id === entry.version_id &&
