@@ -1,0 +1,39 @@
+name: verify-d1-migrations
+description: Apply migrations only to a fresh local database
+inputs:
+  directory:
+    description: App with installed Wrangler
+    default: "."
+  binding:
+    description: D1 binding
+    default: "DB"
+  environment:
+    description: Named Wrangler environment
+    default: ""
+  config:
+    description: Wrangler configuration
+    default: "wrangler.jsonc"
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      working-directory: ${{ inputs.directory }}
+      env:
+        BINDING: ${{ inputs.binding }}
+        TARGET: ${{ inputs.environment }}
+        CONFIG: ${{ inputs.config }}
+      run: |
+        set -euo pipefail
+        [[ "$BINDING" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]
+        [[ "$CONFIG" =~ ^[A-Za-z0-9._-]+\.jsonc?$ && -f "$CONFIG" ]]
+        args=()
+        if [[ -n "$TARGET" ]]; then
+          [[ "$TARGET" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]*$ ]]
+          args=(--env "$TARGET")
+        fi
+        state="$(mktemp -d "$RUNNER_TEMP/uzi-d1.XXXXXXXX")"
+        trap 'rm -rf -- "$state"' EXIT
+        [[ "$PWD" == "$GITHUB_WORKSPACE" || "$PWD" == "$GITHUB_WORKSPACE/"* ]]
+        cli=./node_modules/.bin/wrangler
+        if [[ ! -x "$cli" ]]; then cli="$GITHUB_WORKSPACE/node_modules/.bin/wrangler"; fi
+        "$cli" d1 migrations apply "$BINDING" --local --config "$CONFIG" "${args[@]}" --persist-to "$state"

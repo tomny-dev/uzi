@@ -1,0 +1,45 @@
+name: cloudflare-preview
+description: Publish and verify a named Worker Preview for a same-repository PR
+inputs:
+  directory:
+    description: Workspace directory
+    default: "."
+  config:
+    description: Wrangler config relative to directory
+    default: ""
+  secret_names:
+    description: Space-separated application secret environment names
+    default: ""
+  worker:
+    description: Worker name
+    required: true
+  subdomain:
+    description: Cloudflare account workers.dev subdomain
+    required: true
+  cli:
+    description: Absolute path to a preinstalled Wrangler CLI
+    required: true
+  marker:
+    description: Revision asset relative to directory
+    required: true
+outputs:
+  url:
+    description: Verified url result
+    value: ${{ steps.execute.outputs.url }}
+  revision:
+    description: Verified revision result
+    value: ${{ steps.execute.outputs.revision }}
+runs:
+  using: composite
+  steps:
+    - id: execute
+      shell: bash
+      env:
+        UZI_DIRECTORY: ${{ inputs.directory }}
+        UZI_CONFIG: ${{ inputs.config }}
+        UZI_SECRET_NAMES: ${{ inputs.secret_names }}
+        UZI_WORKER: ${{ inputs.worker }}
+        UZI_SUBDOMAIN: ${{ inputs.subdomain }}
+        UZI_CLI: ${{ inputs.cli }}
+        UZI_MARKER: ${{ inputs.marker }}
+      run: node "$GITHUB_ACTION_PATH/run.mjs"

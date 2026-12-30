@@ -1,0 +1,18 @@
+name: cloudflare-preview-cleanup
+description: Remove the named Preview for a closed same-repository PR without checkout
+inputs:
+  worker:
+    description: Worker name
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+      with:
+        node-version: 24
+        package-manager-cache: false
+    - id: execute
+      shell: bash
+      env:
+        UZI_WORKER: ${{ inputs.worker }}
+      run: node "$GITHUB_ACTION_PATH/run.mjs"

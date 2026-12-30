@@ -1,0 +1,41 @@
+name: deployment-freshness
+description: Compare the checked out revision to the current deployment branch
+inputs:
+  paths:
+    description: One Git pathspec per line
+    required: true
+  branch:
+    description: Deployment branch
+    default: "main"
+outputs:
+  deploy:
+    description: Verified deploy result
+    value: ${{ steps.execute.outputs.deploy }}
+runs:
+  using: composite
+  steps:
+    - id: execute
+      shell: bash
+      env:
+        PATHS: ${{ inputs.paths }}
+        BRANCH: ${{ inputs.branch }}
+      run: |
+        set -euo pipefail
+        git check-ref-format --branch "$BRANCH" >/dev/null
+        [[ "$GITHUB_REF" == "refs/heads/$BRANCH" ]]
+        [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+        paths=()
+        while IFS= read -r path; do
+          if [[ -n "$path" ]]; then paths+=("$path"); fi
+        done <<< "$PATHS"
+        (( ${#paths[@]} > 0 ))
+        ref="refs/remotes/origin/$BRANCH"
+        git fetch --no-tags --depth=1 origin "+refs/heads/$BRANCH:$ref"
+        if git diff --quiet "$GITHUB_SHA" "$ref" -- "${paths[@]}"; then
+          echo "deploy=true" >> "$GITHUB_OUTPUT"
+        else
+          status=$?
+          (( status == 1 )) || exit "$status"
+          echo "deploy=false" >> "$GITHUB_OUTPUT"
+          echo "Skipping stale deployment." >> "$GITHUB_STEP_SUMMARY"
+        fi

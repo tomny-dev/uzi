@@ -1,0 +1,29 @@
+name: setup-pnpm
+description: Install locked workspace dependencies after checkout
+inputs:
+  node_version:
+    description: Node version
+    default: "24"
+  manager:
+    description: pnpm from packageManager or npm for package-lock projects
+    default: "pnpm"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+      with:
+        node-version: ${{ inputs.node_version }}
+        package-manager-cache: false
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      if: inputs.manager == 'pnpm'
+      with:
+        dest: ${{ runner.temp }}/uzi-pnpm
+    - shell: bash
+      env:
+        MANAGER: ${{ inputs.manager }}
+      run: |
+        case "$MANAGER" in
+          pnpm) pnpm install --frozen-lockfile ;;
+          npm) npm ci ;;
+          *) exit 1 ;;
+        esac

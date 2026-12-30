@@ -149,3 +149,19 @@ success, deployment and live smoke evidence for the same revision. Roll back
 a workflow by reverting the caller pin and any associated script changes.
 Worker rollback cannot undo D1 changes. Keep schema changes backward compatible
 or plan an explicit recovery migration.
+
+### Caller-owned runner actions
+
+Reference `tomny-dev/uzi/.github/actions/<name>@<reviewed-full-commit-sha>` in a step. The caller selects a trusted runner, checkout, permissions, concurrency and protected environment. Check out the exact event revision before setup. Keep private runners inaccessible to public PRs. Use Node 24 on Linux. These actions require no npm release.
+
+| Action | Contract |
+| --- | --- |
+| setup-pnpm | Set `node_version` as needed. Uses the root packageManager for pnpm and a frozen install or `manager: npm` for npm ci. |
+| verify-d1-migrations | Set `directory`, optional `config`, `binding` and `environment`. Runs the installed Wrangler against disposable local state without Cloudflare credentials. |
+| deployment-freshness | Pass one Git pathspec per line in `paths`. Requires fetch access to `branch` (default main). Gate every following release step on the string output `deploy == 'true'`. Comparison errors fail the job. |
+| cloudflare-deploy | After caller-owned build, resource checks and migrations, select `tool` (wrangler or opennext), `directory`, optional `config`, `environment` and `branch`. For trusted push or dispatch only. Uses workspace binaries. |
+| cloudflare-preview | Recheck live open PR head and base before this step. Prepare a preview-safe config, absolute pinned Wrangler `cli` supporting named previews and output reports, `worker`, account `subdomain`, and a new `marker` path inside the built assets. Probe both the returned `url` and the file matching `revision` before publishing. |
+| cloudflare-preview-cleanup | From trusted pull_request_target closed events only, with no checkout, supply `worker` and GH_TOKEN with PR read access. Serialize with uploads using a per-PR queue that retains pending cleanup. Install cleanup on the base branch before enabling uploads. |
+| deployment-smoke-test | Provide a trusted HTTPS `url`, optional `status` and optional `json` object of required top-level values. Anonymous GET only. Redirects fail. Keep app-specific readiness checks in callers. |
+
+For Cloudflare mutations pass CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN only in step env. For preview and deploy, list application environment names in `secret_names` separated by spaces. The CLI receives a temporary JSON file removed on exit. Deploy also supports non-secret `numeric_vars` names. Keep all names and paths in trusted workflow code. Never pass raw PR content as action inputs. Test with `node --test scripts/test-runner-actions.mjs` using synthetic credentials and local fixtures.

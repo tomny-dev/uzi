@@ -1,0 +1,38 @@
+name: cloudflare-deploy
+description: Deploy a built Worker with the locked workspace CLI
+inputs:
+  directory:
+    description: Workspace directory
+    default: "."
+  config:
+    description: Wrangler config relative to directory
+    default: ""
+  secret_names:
+    description: Space-separated application secret environment names
+    default: ""
+  tool:
+    description: wrangler or opennext
+    default: "wrangler"
+  environment:
+    description: Named environment
+    default: ""
+  numeric_vars:
+    description: Space-separated numeric runtime variable names
+    default: ""
+  branch:
+    description: Allowed release branch
+    default: "main"
+runs:
+  using: composite
+  steps:
+    - id: execute
+      shell: bash
+      env:
+        UZI_DIRECTORY: ${{ inputs.directory }}
+        UZI_CONFIG: ${{ inputs.config }}
+        UZI_SECRET_NAMES: ${{ inputs.secret_names }}
+        UZI_TOOL: ${{ inputs.tool }}
+        UZI_ENVIRONMENT: ${{ inputs.environment }}
+        UZI_NUMERIC_VARS: ${{ inputs.numeric_vars }}
+        UZI_BRANCH: ${{ inputs.branch }}
+      run: node "$GITHUB_ACTION_PATH/run.mjs"

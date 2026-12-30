@@ -1,0 +1,22 @@
+name: deployment-smoke-test
+description: Bounded anonymous HTTPS GET with optional JSON assertion
+inputs:
+  url:
+    description: HTTPS endpoint
+    required: true
+  status:
+    description: Expected HTTP response code
+    default: "200"
+  json:
+    description: Expected top-level JSON fields
+    default: ""
+runs:
+  using: composite
+  steps:
+    - id: execute
+      shell: bash
+      env:
+        UZI_URL: ${{ inputs.url }}
+        UZI_STATUS: ${{ inputs.status }}
+        UZI_JSON: ${{ inputs.json }}
+      run: node "$GITHUB_ACTION_PATH/run.mjs"
