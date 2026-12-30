@@ -1,4 +1,5 @@
 import {
+  readFileSync,
   realpathSync,
   existsSync,
   mkdtempSync,
@@ -79,7 +80,58 @@ try {
       }),
     );
   if (openNext && flags.length) args.push("--");
-  execFileSync(cli, [...args, ...flags], { cwd, stdio: "inherit" });
+  const worker = env.UZI_VERIFY_WORKER;
+  if (
+    worker &&
+    (!/^[a-z0-9-]+$/.test(worker) ||
+      !/^[a-f0-9]{32}$/.test(env.CLOUDFLARE_ACCOUNT_ID))
+  )
+    throw Error("Invalid Worker identity");
+  const report = join(tmp, "deploy.jsonl");
+  execFileSync(cli, [...args, ...flags], {
+    cwd,
+    stdio: "inherit",
+    env: { ...env, WRANGLER_OUTPUT_FILE_PATH: report },
+  });
+  if (worker) {
+    const entry = readFileSync(report, "utf8")
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line))
+      .findLast((x) => x.type === "deploy");
+    if (
+      entry?.worker_name !== worker ||
+      !/^[a-f0-9-]{36}$/.test(entry.version_id || "")
+    )
+      throw Error("Missing matching Wrangler deployment record");
+    const endpoint =
+      "https://api.cloudflare.com/client/v4/accounts/" +
+      env.CLOUDFLARE_ACCOUNT_ID +
+      "/workers/scripts/" +
+      worker +
+      "/deployments";
+    for (let i = 0; i < 12; i++) {
+      const response = await fetch(endpoint, {
+        headers: { Authorization: "Bearer " + env.CLOUDFLARE_API_TOKEN },
+        redirect: "error",
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!response.ok)
+        throw Error("Worker verification failed, HTTP " + response.status);
+      const current = (await response.json()).result?.deployments?.[0]
+        ?.versions;
+      if (
+        current?.length === 1 &&
+        current[0].version_id === entry.version_id &&
+        current[0].percentage === 100
+      ) {
+        console.log("Verified active Worker version", entry.version_id);
+        break;
+      }
+      if (i === 11) throw Error("Worker version did not become active");
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+    }
+  }
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

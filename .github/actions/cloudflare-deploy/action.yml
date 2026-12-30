@@ -22,6 +22,9 @@ inputs:
   branch:
     description: Allowed release branch
     default: "main"
+  verify_worker:
+    description: Confirm the deployed version is receiving all traffic for this Worker
+    default: ""
 runs:
   using: composite
   steps:
@@ -34,5 +37,6 @@ runs:
         UZI_TOOL: ${{ inputs.tool }}
         UZI_ENVIRONMENT: ${{ inputs.environment }}
         UZI_NUMERIC_VARS: ${{ inputs.numeric_vars }}
+        UZI_VERIFY_WORKER: ${{ inputs.verify_worker }}
         UZI_BRANCH: ${{ inputs.branch }}
       run: node "$GITHUB_ACTION_PATH/run.mjs"

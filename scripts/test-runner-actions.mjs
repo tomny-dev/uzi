@@ -224,3 +224,26 @@ test("cleanup checks closure and smoke verifies JSON without redirects", (t) => 
     UZI_URL: "http://example.org",
   });
 });
+
+test("Worker verification ties the CLI report to the full deployment", (t) => {
+  const { run, dir, mock } = fixture(t);
+  const id = "12345678-1234-1234-1234-123456789abc";
+  mock(
+    `echo '{"type":"deploy","worker_name":"demo","version_id":"${id}"}' > "$WRANGLER_OUTPUT_FILE_PATH"`,
+  );
+  const preload = join(dir, "cloudflare.cjs");
+  writeFileSync(
+    preload,
+    `global.setTimeout=cb=>cb();
+ global.fetch=async()=>Response.json({result:{deployments:[{versions:[{version_id:process.env.ACTIVE,percentage:Number(process.env.PERCENT)}]}]}});`,
+  );
+  const opts = {
+    NODE_OPTIONS: "--require=" + preload,
+    UZI_VERIFY_WORKER: "demo",
+    ACTIVE: id,
+    PERCENT: "100",
+  };
+  run("cloudflare-deploy", true, opts);
+  run("cloudflare-deploy", false, { ...opts, ACTIVE: "old" });
+  run("cloudflare-deploy", false, { ...opts, PERCENT: "10" });
+});

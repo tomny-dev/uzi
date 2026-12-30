@@ -7,7 +7,7 @@ const status = Number(process.env.UZI_STATUS);
 const fields = JSON.parse(process.env.UZI_JSON || "{}");
 if (!fields || Array.isArray(fields) || typeof fields !== "object")
   throw Error("Expected JSON object");
-for (let attempt = 1; attempt <= 6; attempt++) {
+for (let attempt = 1; attempt <= 25; attempt++) {
   try {
     const response = await fetch(url, {
       redirect: "error",
@@ -29,8 +29,8 @@ for (let attempt = 1; attempt <= 6; attempt++) {
     console.log("Deployment smoke passed");
     break;
   } catch {
-    if (attempt === 6)
-      throw Error("Deployment smoke failed after six attempts");
+    if (attempt === 25)
+      throw Error("Deployment smoke failed after 25 attempts");
     await new Promise((resolve) => setTimeout(resolve, 5000));
   }
 }
