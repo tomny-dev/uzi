@@ -1,3 +1,4 @@
+import { actionPath, renderAction } from "./sync-cloudflare-quality.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -338,6 +339,14 @@ try {
   assert.ok(isAbsolute(bashPath), "Expected an absolute Bash executable path");
 
   const stubDir = mkdtempSync(join(fixtureDir, "stub-"));
+  // The harness isolates PATH. Record the actual template and use a deterministic fixture.
+  writeFileSync(join(stubDir, "mktemp"), `#!${bashPath}
+[[ "$1" == -d && "$2" == "$RUNNER_TEMP/cloudflare-quality-d1.XXXXXXXX" ]] || exit 1
+printf '%s' "$RUNNER_TEMP/cloudflare-quality-d1"
+`, { mode: 0o700 });
+  writeFileSync(join(stubDir, "rm"), `#!${bashPath}
+[[ "$1" == -rf && "$2" == -- && "$3" == "$RUNNER_TEMP/cloudflare-quality-d1" ]]
+`, { mode: 0o700 });
   const commandLog = join(stubDir, "commands.jsonl");
   writeFileSync(join(stubDir, "pnpm"), `#!${process.execPath}\n` +
     `import { appendFileSync } from "node:fs";\n` +
@@ -373,6 +382,12 @@ try {
     [qualitySteps.get("Verify D1 migrations against fresh local database"), "cloudflare-quality-d1"],
   ];
   assert.doesNotMatch(qualityWorkflow, /secrets\.|--remote|self-hosted|^    environment:/m);
+  const action = readFileSync(actionPath, "utf8");
+  assert.ok(action.includes("if: inputs.audit_high == 'true'"));
+  assert.ok(action.includes("if: inputs.verify_d1_migrations == 'true'"));
+  assert.doesNotMatch(action, /secrets\.|--remote|runs-on:/);
+  assert.equal(action, renderAction(qualityWorkflow),
+    "Run node scripts/sync-cloudflare-quality.mjs after changing the reusable workflow");
   assert.match(qualityWorkflow, /persist-credentials: false/);
   assert.match(qualityWorkflow, /if: inputs.audit_high\s+run: pnpm audit --audit-level high/);
   const remoteStep = deploySteps.get("Migrate remote D1, then deploy Worker");
